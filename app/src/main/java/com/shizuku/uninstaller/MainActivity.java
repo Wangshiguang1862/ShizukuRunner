@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         C = findViewById(R.id.c);
         iv = findViewById(R.id.iv);
 
-        //设置猫猫图案的长按事件为展示帮助界面
+        //设置小猫图案的长按事件为展示帮助界面
         iv.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View view) {
