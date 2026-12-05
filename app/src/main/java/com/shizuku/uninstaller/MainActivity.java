@@ -35,6 +35,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.util.Locale;
 
 import rikka.shizuku.Shizuku;
 
@@ -59,19 +60,32 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // ===== 任务分流（第一版·测试模式）：tasks目录有脚本则静默执行并退出，否则照常进原界面 =====
-        File taskDir = getExternalFilesDir("tasks");
-        File[] tasks = taskDir != null ? taskDir.listFiles() : null;
-        if (tasks != null && tasks.length > 0) {
-            final File[] ft = tasks;
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    TaskExecutor.runAll(MainActivity.this, ft);
+        // ===== 任务分流：仅当 Intent 携带 run_task=true 时才静默执行（桌面快捷方式/自动化触发） =====
+        // 正常点图标打开不带此 extra，直接进主界面，避免劫持正常使用
+        if (getIntent() != null && getIntent().getBooleanExtra("run_task", false)) {
+            File taskDir = TaskExecutor.getTaskDir(this);
+            File[] tasks = taskDir != null ? taskDir.listFiles() : null;
+            boolean hasScript = false;
+            if (tasks != null) {
+                for (File f : tasks) {
+                    if (f.isFile()) {
+                        String n = f.getName().toLowerCase(Locale.ROOT);
+                        if (n.endsWith(".sh") || n.endsWith(".js")) { hasScript = true; break; }
+                    }
                 }
-            }).start();
-            finish();
-            return;
+            }
+            if (hasScript) {
+                final File[] ft = tasks;
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        TaskExecutor.runAll(MainActivity.this, ft);
+                    }
+                }).start();
+                finish();
+                return;
+            }
+            // 没有脚本则继续走正常界面，不浪费这次启动
         }
         // ===== 分流结束，以下原代码一行未动 =====
 
@@ -105,7 +119,7 @@ public class MainActivity extends Activity {
                 showHelp();
                 return false;
             }
-                });
+        });
 
         //shizuku返回授权结果时将执行RL函数
         Shizuku.addRequestPermissionResultListener(RL);
