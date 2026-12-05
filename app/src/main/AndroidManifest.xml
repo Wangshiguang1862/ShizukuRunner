@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.shizuku.uninstaller">
 
+    <!-- 安卓13+通知运行时权限 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:extractNativeLibs="true"
         android:icon="@string/icon"
@@ -16,6 +19,11 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- 长按桌面图标弹出快捷方式：执行任务 -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
         <activity
             android:name=".Exec"
@@ -37,7 +45,7 @@
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-                <receiver
+        <receiver
             android:name=".TaskWidgetProvider"
             android:exported="false">
             <intent-filter>
@@ -47,7 +55,7 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
-                <provider
+        <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
@@ -57,5 +65,5 @@
                 android:resource="@xml/file_paths" />
         </provider>
     </application>
-    
+
 </manifest>
