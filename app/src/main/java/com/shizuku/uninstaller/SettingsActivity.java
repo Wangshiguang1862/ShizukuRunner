@@ -1,55 +1,87 @@
 package com.shizuku.uninstaller;
 
 import android.app.Activity;
-import android.app.ActivityManager;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.Switch;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+import java.io.FileOutputStream;
+
 public class SettingsActivity extends Activity {
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        SharedPreferences sp = getSharedPreferences("data", 0);
-        final AlertDialog dialog = new AlertDialog.Builder(this).create();
-        dialog.getWindow().getAttributes().alpha = 0.85f;
-        dialog.getWindow().setGravity(Gravity.BOTTOM);
+        setContentView(R.layout.activity_settings);
 
-        View v = View.inflate(this, R.layout.set, null);
-        Switch S = v.findViewById(R.id.s);
-        S.setChecked(sp.getBoolean("hide", true));
-        S.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        final SharedPreferences sp = getSharedPreferences("settings", MODE_PRIVATE);
+
+        Switch swSilent = findViewById(R.id.sw_silent);
+        Switch swNotify = findViewById(R.id.sw_notify);
+        TextView tvViewLog = findViewById(R.id.tv_view_log);
+        TextView tvClearLog = findViewById(R.id.tv_clear_log);
+        TextView tvLogInfo = findViewById(R.id.tv_log_info);
+
+        swSilent.setChecked(sp.getBoolean("silent", true));
+        swNotify.setChecked(sp.getBoolean("notify", true));
+
+        swSilent.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                sp.edit().putBoolean("hide", b).apply();
+            public void onCheckedChanged(CompoundButton b, boolean v) {
+                sp.edit().putBoolean("silent", v).apply();
+            }
+        });
+        swNotify.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean v) {
+                sp.edit().putBoolean("notify", v).apply();
+            }
+        });
+
+        final File log = new File(getExternalFilesDir(null), "task_log.txt");
+        updateLogInfo(tvLogInfo, log);
+
+        tvViewLog.setOnClickListener(new android.view.View.OnClickListener() {
+            @Override
+            public void onClick(android.view.View v) {
+                if (!log.exists()) {
+                    Toast.makeText(SettingsActivity.this, "暂无日志", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Uri uri = FileProvider.getUriForFile(SettingsActivity.this,
+                        getPackageName() + ".files", log);
+                Intent it = new Intent(Intent.ACTION_VIEW);
+                it.setDataAndType(uri, "text/plain");
+                it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(it, "查看日志"));
+            }
+        });
+
+        tvClearLog.setOnClickListener(new android.view.View.OnClickListener() {
+            @Override
+            public void onClick(android.view.View v) {
                 try {
-                    ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getAppTasks().get(0).setExcludeFromRecents(b);
+                    new FileOutputStream(log).close();
+                    updateLogInfo(tvLogInfo, log);
+                    Toast.makeText(SettingsActivity.this, "日志已清空", Toast.LENGTH_SHORT).show();
                 } catch (Exception ignored) {}
             }
         });
-        Switch S1 = v.findViewById(R.id.s1);
-        S1.setChecked(sp.getBoolean("20", false));
-        S1.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                sp.edit().putBoolean("20", b).apply();
-                Toast.makeText(SettingsActivity.this, "重启APP后生效", Toast.LENGTH_SHORT).show();
-            }
-        });
-        dialog.setView(v);
-        //弹窗以任何方式关闭（点完成/点外部/按返回）都直接退出本Activity，避免残留阴影
-        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            @Override
-            public void onDismiss(DialogInterface dialogInterface) {
-                finish();
-            }
-        });
-        dialog.show();
+    }
+
+    private void updateLogInfo(TextView tv, File log) {
+        if (log.exists()) {
+            tv.setText("task_log.txt · " + (log.length() / 1024) + " KB");
+        } else {
+            tv.setText("暂无日志");
+        }
     }
 }
