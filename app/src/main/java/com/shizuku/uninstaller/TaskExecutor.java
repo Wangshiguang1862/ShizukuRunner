@@ -56,12 +56,15 @@ public class TaskExecutor {
         boolean notifyOn = sp.getBoolean("notify", true);
 
         // ===== 未授权时静默跳过：不执行、不通知，只留日志说明 =====
-        if (!isReady()) {
-            appendLog(ctx, new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date())
-                    + " | 任务被跳过：Shizuku未授权（请先打开应用完成授权）\n"
-                    + "----------------------------------------\n");
+         if (!isReady()) {
+            android.widget.Toast.makeText(ctx,
+                    "任务被跳过: Shizuku未就绪",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            appendLog(ctx, new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT)
+                    .format(new Date()) + " | 任务被跳过: Shizuku未就绪\n");
             return;
         }
+
 
         Arrays.sort(tasks);
         int ok = 0, fail = 0;
