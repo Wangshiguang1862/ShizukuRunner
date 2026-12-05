@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#F5F5F5">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="ShizukuRunner 设置" android:textSize="22sp" android:textStyle="bold"
+            android:textColor="#222222" android:layout_marginBottom="24dp"/>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:paddingVertical="14dp"
+            android:background="@android:color/white" android:paddingHorizontal="16dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="静默执行" android:textSize="16sp" android:textColor="#222222"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="开启：点图标执行任务后自动退出，不进主界面" android:textSize="12sp"
+                    android:textColor="#888888"/>
+            </LinearLayout>
+            <Switch android:id="@+id/sw_silent" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_gravity="center_vertical"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:paddingVertical="14dp"
+            android:background="@android:color/white" android:paddingHorizontal="16dp"
+            android:layout_marginTop="12dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="执行后通知" android:textSize="16sp" android:textColor="#222222"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="任务执行完成后弹出通知栏汇总" android:textSize="12sp" android:textColor="#888888"/>
+            </LinearLayout>
+            <Switch android:id="@+id/sw_notify" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_gravity="center_vertical"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:paddingVertical="18dp"
+            android:background="@android:color/white" android:paddingHorizontal="16dp"
+            android:layout_marginTop="12dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:id="@+id/tv_view_log" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="查看日志" android:textSize="16sp"
+                    android:textColor="#1A73E8" android:paddingTop="8dp" android:paddingBottom="8dp"/>
+                <TextView android:id="@+id/tv_log_info" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="task_log.txt" android:textSize="12sp"
+                    android:textColor="#888888"/>
+            </LinearLayout>
+            <TextView android:id="@+id/tv_clear_log" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="清空" android:textSize="14sp"
+                android:textColor="#E53935" android:layout_gravity="center_vertical" android:padding="8dp"/>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
