@@ -96,12 +96,13 @@ public class MainActivity extends Activity {
         //根据系统深色模式自动切换软件的深色/亮色主题
         if (((UiModeManager) getSystemService(Service.UI_MODE_SERVICE)).getNightMode() == UiModeManager.MODE_NIGHT_NO)
             setTheme(android.R.style.Theme_DeviceDefault_Light_Dialog);
-        // 安卓13+申请通知权限（用户拒绝过就不再弹，需要时去系统设置开）
+                // 安卓13+申请通知权限（用字符串常量，兼容低compileSdk）
         if (android.os.Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                         != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
+
         sp = getSharedPreferences("data", 0);
         //如果是初次开启，则展示help界面
         if (sp.getBoolean("first", true)) {
