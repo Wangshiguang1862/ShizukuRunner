@@ -33,6 +33,8 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
+
 import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
@@ -45,16 +47,33 @@ public class MainActivity extends Activity {
     ImageView iv;
     SharedPreferences sp;
     //shizuku监听授权结果
-    private final Shizuku.OnRequestPermissionResultListener RL = this::onRequestPermissionsResult;
+    private final Shizuku.OnRequestPermissionResultListener RL = this::onRequestPermissionResult;
 
 
-    private void onRequestPermissionsResult(int i, int i1) {
+    private void onRequestPermissionResult(int i, int i1) {
         check();
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // ===== 任务分流（第一版·测试模式）：tasks目录有脚本则静默执行并退出，否则照常进原界面 =====
+        File taskDir = getExternalFilesDir("tasks");
+        File[] tasks = taskDir != null ? taskDir.listFiles() : null;
+        if (tasks != null && tasks.length > 0) {
+            final File[] ft = tasks;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    TaskExecutor.runAll(MainActivity.this, ft);
+                }
+            }).start();
+            finish();
+            return;
+        }
+        // ===== 分流结束，以下原代码一行未动 =====
+
         //根据系统深色模式自动切换软件的深色/亮色主题
         if (((UiModeManager) getSystemService(Service.UI_MODE_SERVICE)).getNightMode() == UiModeManager.MODE_NIGHT_NO)
             setTheme(android.R.style.Theme_DeviceDefault_Light_Dialog);
