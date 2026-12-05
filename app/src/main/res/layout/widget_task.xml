@@ -13,7 +13,7 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <View
+        <ImageView
            android:layout_width="6dp"
            android:layout_height="6dp"
            android:background="@drawable/widget_dot"/>
