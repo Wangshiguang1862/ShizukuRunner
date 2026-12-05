@@ -1,6 +1,7 @@
 package com.shizuku.uninstaller;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -26,6 +27,8 @@ public class SettingsActivity extends Activity {
 
         Switch swSilent = findViewById(R.id.sw_silent);
         Switch swNotify = findViewById(R.id.sw_notify);
+        Switch swHide = findViewById(R.id.sw_hide);
+        Switch sw50 = findViewById(R.id.sw_50);
         TextView tvViewLog = findViewById(R.id.tv_view_log);
         TextView tvClearLog = findViewById(R.id.tv_clear_log);
         TextView tvLogInfo = findViewById(R.id.tv_log_info);
@@ -46,6 +49,31 @@ public class SettingsActivity extends Activity {
             }
         });
 
+        // ===== 旧版迁移的两个开关：存在 "data" SP，与 MainActivity 保持一致 =====
+        final SharedPreferences dsp = getSharedPreferences("data", MODE_PRIVATE);
+
+        swHide.setChecked(dsp.getBoolean("hide", true));
+        swHide.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean v) {
+                dsp.edit().putBoolean("hide", v).apply();
+                try {
+                    getSystemService(ActivityManager.class)
+                            .getAppTasks().get(0).setExcludeFromRecents(v);
+                } catch (Exception ignored) {}
+            }
+        });
+
+        sw50.setChecked(dsp.getBoolean("20", false));
+        sw50.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean v) {
+                dsp.edit().putBoolean("20", v).apply();
+                Toast.makeText(SettingsActivity.this, "重启APP后生效", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        // ===== 日志：查看 / 清空 =====
         final File log = new File(getExternalFilesDir(null), "task_log.txt");
         updateLogInfo(tvLogInfo, log);
 
@@ -57,7 +85,7 @@ public class SettingsActivity extends Activity {
                     return;
                 }
                 Uri uri = FileProvider.getUriForFile(SettingsActivity.this,
-                        getPackageName() + ".files", log);
+                        getPackageName() + ".fileprovider", log);
                 Intent it = new Intent(Intent.ACTION_VIEW);
                 it.setDataAndType(uri, "text/plain");
                 it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
