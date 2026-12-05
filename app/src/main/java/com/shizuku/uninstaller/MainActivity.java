@@ -25,9 +25,7 @@ import android.view.animation.TranslateAnimation;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.CompoundButton;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.Switch;
@@ -60,43 +58,16 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // ===== 任务分流：仅当 Intent 携带 run_task=true 时才静默执行（桌面快捷方式/自动化触发） =====
-        // 兼容Boolean和字符串两种extra类型（快捷方式可能以字符串传递）
-        Object rv0 = getIntent() != null && getIntent().getExtras() != null
-                ? getIntent().getExtras().get("run_task") : null;
-        boolean runNow = rv0 instanceof Boolean ? (Boolean) rv0
-                : rv0 != null && Boolean.parseBoolean(rv0.toString());
-        if (runNow) {
-            File taskDir = TaskExecutor.getTaskDir(this);
-            File[] tasks = taskDir != null ? taskDir.listFiles() : null;
-            boolean hasScript = false;
-            if (tasks != null) {
-                for (File f : tasks) {
-                    if (f.isFile()) {
-                        String n = f.getName().toLowerCase(Locale.ROOT);
-                        if (n.endsWith(".sh") || n.endsWith(".js")) { hasScript = true; break; }
-                    }
-                }
-            }
-            if (hasScript) {
-                final File[] ft = tasks;
-                new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        TaskExecutor.runAll(MainActivity.this, ft);
-                    }
-                }).start();
-                finish();
-                return;
-            }
-            // 没有脚本则继续走正常界面，不浪费这次启动
+        // ===== 任务分流：仅当 Intent 携带 run_task=true 时才静默执行（桌面卡片/快捷方式触发） =====
+        if (handleRunIntent(getIntent())) {
+            return; // 已作为任务触发处理，直接结束，不进主界面
         }
         // ===== 分流结束，以下原代码一行未动 =====
 
         //根据系统深色模式自动切换软件的深色/亮色主题
         if (((UiModeManager) getSystemService(Service.UI_MODE_SERVICE)).getNightMode() == UiModeManager.MODE_NIGHT_NO)
             setTheme(android.R.style.Theme_DeviceDefault_Light_Dialog);
-                // 安卓13+申请通知权限（用字符串常量，兼容低compileSdk）
+        // 安卓13+申请通知权限（用字符串常量，兼容低compileSdk）
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                         != PackageManager.PERMISSION_GRANTED) {
@@ -168,34 +139,53 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         // singleTask模式下app已在后台时，卡片/快捷方式触发走这里而非onCreate
-        if (intent != null) {
-            Object v = intent.getExtras() == null ? null : intent.getExtras().get("run_task");
-            boolean run = v instanceof Boolean ? (Boolean) v
-                    : v != null && Boolean.parseBoolean(v.toString());
-            if (run) {
-                File taskDir = TaskExecutor.getTaskDir(this);
-                File[] tasks = taskDir != null ? taskDir.listFiles() : null;
-                boolean hasScript = false;
-                if (tasks != null) {
-                    for (File f : tasks) {
-                        if (f.isFile()) {
-                            String n = f.getName().toLowerCase(Locale.ROOT);
-                            if (n.endsWith(".sh") || n.endsWith(".js")) { hasScript = true; break; }
-                        }
-                    }
-                }
-                if (hasScript) {
-                    final File[] ft = tasks;
-                    new Thread(new Runnable() {
-                        @Override
-                        public void run() {
-                            TaskExecutor.runAll(MainActivity.this, ft);
-                        }
-                    }).start();
-                    finish();
+        setIntent(intent); // 防止getIntent()拿到旧Intent
+        handleRunIntent(intent);
+    }
+
+    /**
+     * 统一处理 run_task=true 的触发Intent（onCreate冷启动 / onNewIntent热启动共用）。
+     * 返回 true 表示本次启动是任务触发，调用方应结束Activity。
+     */
+    private boolean handleRunIntent(Intent intent) {
+        if (intent == null || intent.getExtras() == null) return false;
+        Object rv = intent.getExtras().get("run_task");
+        boolean runNow = rv instanceof Boolean ? (Boolean) rv
+                : rv != null && Boolean.parseBoolean(rv.toString());
+        if (!runNow) return false;
+
+        File taskDir = TaskExecutor.getTaskDir(this);
+        File[] tasks = taskDir != null ? taskDir.listFiles() : null;
+        boolean hasScript = false;
+        if (tasks != null) {
+            for (File f : tasks) {
+                if (f.isFile()) {
+                    String n = f.getName().toLowerCase(Locale.ROOT);
+                    if (n.endsWith(".sh") || n.endsWith(".js")) { hasScript = true; break; }
                 }
             }
         }
+        if (!hasScript) return false; // 没有脚本则继续走正常界面
+
+        final File[] ft = tasks;
+        final Context appCtx = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                // 冷启动时Shizuku binder尚未连接，isReady()会失败导致静默跳过。
+                // 这里轮询等待binder就绪，最多3秒。
+                long deadline = System.currentTimeMillis() + 3000;
+                while (System.currentTimeMillis() < deadline) {
+                    try {
+                        if (Shizuku.pingBinder()) break;
+                    } catch (Throwable ignored) {}
+                    try { Thread.sleep(200); } catch (InterruptedException e) { return; }
+                }
+                TaskExecutor.runAll(appCtx, ft);
+            }
+        }).start();
+        finish();
+        return true;
     }
 
 
