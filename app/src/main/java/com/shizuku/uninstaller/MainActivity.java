@@ -133,33 +133,7 @@ public class MainActivity extends Activity {
                 .setNeutralButton("设置", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialogInterface, int i) {
-                        final AlertDialog dialog = new AlertDialog.Builder(MainActivity.this).create();
-                        dialog.getWindow().getAttributes().alpha = 0.85f;
-                        dialog.getWindow().setGravity(Gravity.BOTTOM);
-
-                        View v = View.inflate(MainActivity.this, R.layout.set, null);
-                        Switch S = v.findViewById(R.id.s);
-
-                        S.setChecked(sp.getBoolean("hide", true));
-                        S.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-                            @Override
-                            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                                sp.edit().putBoolean("hide", b).apply();
-                                ((ActivityManager) getSystemService(Service.ACTIVITY_SERVICE)).getAppTasks().get(0).setExcludeFromRecents(b);
-                            }
-                        });
-                        Switch S1 = v.findViewById(R.id.s1);
-
-                        S1.setChecked(sp.getBoolean("20", false));
-                        S1.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-                            @Override
-                            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                                sp.edit().putBoolean("20", b).apply();
-                                Toast.makeText(MainActivity.this, "重启APP后生效", Toast.LENGTH_SHORT).show();
-                            }
-                        });
-                        dialog.setView(v);
-                        dialog.show();
+                                        startActivity(new Intent(MainActivity.this, SettingsActivity.class));
                     }
                 })
                 .create().show();
