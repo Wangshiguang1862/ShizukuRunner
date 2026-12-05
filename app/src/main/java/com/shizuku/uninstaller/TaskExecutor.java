@@ -6,7 +6,6 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.os.Build;
 
-import org.mozilla.javascript.Context rhinoCtx; // 占位防误删，实际用下面全限定名
 import org.mozilla.javascript.Function;
 import org.mozilla.javascript.Scriptable;
 
