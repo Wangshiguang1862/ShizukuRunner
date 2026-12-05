@@ -105,7 +105,10 @@ public class MainActivity extends Activity {
                 showHelp();
                 return false;
             }
-        });
+                });
+    }
+
+    private void showHelp() {
 
         //shizuku返回授权结果时将执行RL函数
         Shizuku.addRequestPermissionResultListener(RL);
