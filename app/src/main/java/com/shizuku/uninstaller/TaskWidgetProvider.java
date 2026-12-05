@@ -15,6 +15,9 @@ import java.util.Locale;
 
 public class TaskWidgetProvider extends AppWidgetProvider {
 
+    // 自定义action：用于PendingIntent requestCode隔离，避免与打开主界面的Intent互相覆盖
+    public static final String ACTION_RUN_TASK = "com.shizuku.uninstaller.RUN_TASK";
+
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
         for (int id : ids) {
@@ -39,10 +42,13 @@ public class TaskWidgetProvider extends AppWidgetProvider {
                     ? "✅ 成功 " + ok + " 条" : "✅" + ok + "  ❌" + fail);
         }
 
-        Intent it = new Intent(ctx, MainActivity.class);
-        it.setAction(Intent.ACTION_MAIN);
-        PendingIntent pi = PendingIntent.getActivity(ctx, 0, it,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // ===== 点卡片任意位置 = 触发执行任务（带run_task=true，静默执行） =====
+        Intent run = new Intent(ctx, MainActivity.class);
+        run.setAction(ACTION_RUN_TASK);
+        run.putExtra("run_task", true);
+        // requestCode用1区别于其他PendingIntent；FLAG_CANCEL_CURRENT保证拿到的总是最新Intent
+        PendingIntent pi = PendingIntent.getActivity(ctx, 1, run,
+                PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         rv.setOnClickPendingIntent(R.id.w_root, pi);
         return rv;
     }
