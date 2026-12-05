@@ -8,7 +8,6 @@ import android.content.SharedPreferences;
 import android.os.Build;
 
 import org.mozilla.javascript.BaseFunction;
-import org.mozilla.javascript.Context;
 import org.mozilla.javascript.JavaScriptException;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
@@ -127,28 +126,28 @@ public class TaskExecutor {
 
     private static int jsExec(Context ctx, final String fileName, String code, String[] errInfo) {
         try {
-            Context rc = Context.enter();
+            org.mozilla.javascript.Context rc = org.mozilla.javascript.Context.enter();
             rc.setOptimizationLevel(-1);
             Scriptable scope = rc.initStandardObjects();
 
             ScriptableObject.putProperty(scope, "sh", new BaseFunction() {
                 @Override
-                public Object call(Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
+                public Object call(org.mozilla.javascript.Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
                     if (args.length < 1) return "";
                     String[] out = new String[1];
-                    shCore(Context.toString(args[0]), out);
+                    shCore(org.mozilla.javascript.Context.toString(args[0]), out);
                     return out[0] == null ? "" : out[0];
                 }
             });
 
             ScriptableObject.putProperty(scope, "log", new BaseFunction() {
                 @Override
-                public Object call(Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
+                public Object call(org.mozilla.javascript.Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
                     if (args.length < 1) return null;
                     StringBuilder sb = new StringBuilder();
                     sb.append(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date()))
                       .append(" | ").append(fileName)
-                      .append(" | ").append(Context.toString(args[0]))
+                      .append(" | ").append(org.mozilla.javascript.Context.toString(args[0]))
                       .append('\n');
                     appendLog(ctx, sb.toString());
                     return null;
@@ -158,8 +157,8 @@ public class TaskExecutor {
             final int[] exitCode = new int[]{0};
             ScriptableObject.putProperty(scope, "exit", new BaseFunction() {
                 @Override
-                public Object call(Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
-                    exitCode[0] = args.length > 0 ? (int) Context.toNumber(args[0]) : 0;
+                public Object call(org.mozilla.javascript.Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
+                    exitCode[0] = args.length > 0 ? (int) org.mozilla.javascript.Context.toNumber(args[0]) : 0;
                     throw new JavaScriptException("exit", null, 0);
                 }
             });
@@ -178,7 +177,7 @@ public class TaskExecutor {
             }
             return exitCode[0];
         } finally {
-            Context.exit();
+            org.mozilla.javascript.Context.exit();
         }
     }
 
