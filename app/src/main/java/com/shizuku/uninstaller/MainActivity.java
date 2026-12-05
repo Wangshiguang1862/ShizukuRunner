@@ -27,6 +27,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.Switch;
@@ -119,6 +120,38 @@ public class MainActivity extends Activity {
 
         //为两列listView适配每个item的具体样式和总item数
         initlist();
+
+        // ===== 右上角红色退出按钮（纯代码添加，无需改布局）=====
+        addExitButton();
+    }
+
+    private void addExitButton() {
+        final TextView exit = new TextView(this);
+        exit.setText("✕");
+        exit.setTextColor(0xFFFF1744); // 红色
+        exit.setTextSize(22);
+        exit.setPadding(24, 18, 24, 18);
+        FrameLayout content = findViewById(android.R.id.content);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.TOP | Gravity.END;
+        content.addView(exit, lp);
+        exit.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("退出")
+                        .setMessage("确定退出应用？")
+                        .setPositiveButton("退出", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface di, int w) {
+                                finishAffinity();
+                            }
+                        })
+                        .setNegativeButton("取消", null)
+                        .show();
+            }
+        });
     }
 
     private void showHelp() {
