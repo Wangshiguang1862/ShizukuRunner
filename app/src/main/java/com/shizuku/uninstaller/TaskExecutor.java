@@ -8,10 +8,10 @@ import android.os.Build;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
@@ -78,7 +78,7 @@ public class TaskExecutor {
 
     private static String read(File f) {
         try {
-            BufferedReader r = new BufferedReader(new InputStreamReader(Files.newInputStream(f.toPath())));
+            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f)));
             StringBuilder sb = new StringBuilder();
             String line;
             while ((line = r.readLine()) != null) sb.append(line).append('\n');
@@ -95,8 +95,9 @@ public class TaskExecutor {
             File dir = ctx.getExternalFilesDir(null);
             if (dir == null) return;
             File logFile = new File(dir, "task_log.txt");
-            Files.write(logFile.toPath(), s.getBytes(),
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            FileOutputStream fos = new FileOutputStream(logFile, true); //true=追加
+            fos.write(s.getBytes());
+            fos.close();
         } catch (Exception ignored) {}
     }
 
