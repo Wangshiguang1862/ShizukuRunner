@@ -28,4 +28,5 @@ android {
 dependencies {
     implementation "dev.rikka.shizuku:api:12.2.0"
     implementation "dev.rikka.shizuku:provider:12.2.0"
+    implementation "org.mozilla:rhino:1.7.14"
 }
