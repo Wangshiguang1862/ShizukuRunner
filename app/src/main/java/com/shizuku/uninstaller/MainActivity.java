@@ -61,8 +61,12 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         // ===== 任务分流：仅当 Intent 携带 run_task=true 时才静默执行（桌面快捷方式/自动化触发） =====
-        // 正常点图标打开不带此 extra，直接进主界面，避免劫持正常使用
-        if (getIntent() != null && getIntent().getBooleanExtra("run_task", false)) {
+        // 兼容Boolean和字符串两种extra类型（快捷方式可能以字符串传递）
+        Object rv0 = getIntent() != null && getIntent().getExtras() != null
+                ? getIntent().getExtras().get("run_task") : null;
+        boolean runNow = rv0 instanceof Boolean ? (Boolean) rv0
+                : rv0 != null && Boolean.parseBoolean(rv0.toString());
+        if (runNow) {
             File taskDir = TaskExecutor.getTaskDir(this);
             File[] tasks = taskDir != null ? taskDir.listFiles() : null;
             boolean hasScript = false;
@@ -92,13 +96,12 @@ public class MainActivity extends Activity {
         //根据系统深色模式自动切换软件的深色/亮色主题
         if (((UiModeManager) getSystemService(Service.UI_MODE_SERVICE)).getNightMode() == UiModeManager.MODE_NIGHT_NO)
             setTheme(android.R.style.Theme_DeviceDefault_Light_Dialog);
-                // 安卓13+申请通知权限（用户拒绝过就不再弹，需要时去系统设置开）
+        // 安卓13+申请通知权限（用户拒绝过就不再弹，需要时去系统设置开）
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
-
         sp = getSharedPreferences("data", 0);
         //如果是初次开启，则展示help界面
         if (sp.getBoolean("first", true)) {
@@ -158,6 +161,40 @@ public class MainActivity extends Activity {
                         .show();
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // singleTask模式下app已在后台时，卡片/快捷方式触发走这里而非onCreate
+        if (intent != null) {
+            Object v = intent.getExtras() == null ? null : intent.getExtras().get("run_task");
+            boolean run = v instanceof Boolean ? (Boolean) v
+                    : v != null && Boolean.parseBoolean(v.toString());
+            if (run) {
+                File taskDir = TaskExecutor.getTaskDir(this);
+                File[] tasks = taskDir != null ? taskDir.listFiles() : null;
+                boolean hasScript = false;
+                if (tasks != null) {
+                    for (File f : tasks) {
+                        if (f.isFile()) {
+                            String n = f.getName().toLowerCase(Locale.ROOT);
+                            if (n.endsWith(".sh") || n.endsWith(".js")) { hasScript = true; break; }
+                        }
+                    }
+                }
+                if (hasScript) {
+                    final File[] ft = tasks;
+                    new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            TaskExecutor.runAll(MainActivity.this, ft);
+                        }
+                    }).start();
+                    finish();
+                }
+            }
+        }
     }
 
 
