@@ -6,9 +6,10 @@
         android:icon="@android:drawable/ic_media_play"
         android:shortcutShortLabel="@string/shortcut_run">
         <intent
-            android:action="com.shizuku.uninstaller.RUN_TASK"
-            android:targetPackage="com.shizuku.uninstaller"
-            android:targetClass="com.shizuku.uninstaller.MainActivity" />
-        <extra android:name="run_task" android:value="true" />
+    android:action="com.shizuku.uninstaller.RUN_TASK"
+    android:targetPackage="com.shizuku.uninstaller"
+    android:targetClass="com.shizuku.uninstaller.MainActivity">
+    <extra android:name="run_task" android:value="true" />
+        </intent>
     </shortcut>
 </shortcuts>
