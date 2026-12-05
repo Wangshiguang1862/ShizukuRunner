@@ -27,6 +27,19 @@ import rikka.shizuku.Shizuku;
 
 public class TaskExecutor {
 
+    // ===== 任务目录：优先用户设置的自定义目录，否则用私有目录 =====
+    public static File getTaskDir(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        String custom = sp.getString("task_dir", "");
+        if (!custom.isEmpty()) {
+            File f = new File(custom);
+            if (f.exists() || f.mkdirs()) return f;
+        }
+        File f = new File(ctx.getExternalFilesDir(null), "tasks");
+        if (!f.exists()) f.mkdirs();
+        return f;
+    }
+
     public static void runAll(Context ctx, File[] tasks) {
         SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
         boolean notifyOn = sp.getBoolean("notify", true);
@@ -44,11 +57,12 @@ public class TaskExecutor {
             String content = read(f);
             long t0 = System.currentTimeMillis();
             String[] errInfo = new String[]{null};
+            String[] out = new String[]{null};
             int code;
             if (name.endsWith(".sh")) {
-                code = shExec(content, errInfo);
+                code = shExec(content, errInfo, out);
             } else {
-                code = jsExec(ctx, f.getName(), content, errInfo);
+                code = jsExec(ctx, f.getName(), content, errInfo, out);
             }
             long ms = System.currentTimeMillis() - t0;
 
@@ -60,10 +74,21 @@ public class TaskExecutor {
                     failSummary = f.getName() + (errInfo[0] == null ? "" : ": " + errInfo[0]);
                 }
             }
+
             log.append(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date()))
                .append(" | ").append(f.getName())
                .append(" | 返回").append(code)
                .append(String.format(Locale.ROOT, " | %.2f秒%n", ms / 1000f));
+
+            // ===== 命令输出写入日志（最多2000字），空输出则标注 =====
+            String o = out[0] == null ? "" : out[0].trim();
+            if (o.isEmpty()) {
+                log.append("  [无输出]\n");
+            } else {
+                if (o.length() > 2000) o = o.substring(0, 2000) + "\n…(已截断)";
+                log.append("  ----输出----\n").append(o).append("\n  ----结束----\n");
+            }
+            log.append("----------------------------------------\n");
         }
 
         appendLog(ctx, log.toString());
@@ -81,8 +106,7 @@ public class TaskExecutor {
           .apply();
     }
 
-    private static int shExec(String cmd, String[] errInfo) {
-        String[] out = new String[1];
+    private static int shExec(String cmd, String[] errInfo, String[] out) {
         int code = shCore(cmd, out);
         if (code != 0 && out[0] != null) {
             String e = out[0].trim();
@@ -124,7 +148,7 @@ public class TaskExecutor {
         }
     }
 
-    private static int jsExec(Context ctx, final String fileName, String code, String[] errInfo) {
+    private static int jsExec(Context ctx, final String fileName, String code, String[] errInfo, String[] out) {
         try {
             org.mozilla.javascript.Context rc = org.mozilla.javascript.Context.enter();
             rc.setOptimizationLevel(-1);
@@ -134,9 +158,9 @@ public class TaskExecutor {
                 @Override
                 public Object call(org.mozilla.javascript.Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
                     if (args.length < 1) return "";
-                    String[] out = new String[1];
-                    shCore(org.mozilla.javascript.Context.toString(args[0]), out);
-                    return out[0] == null ? "" : out[0];
+                    String[] o = new String[1];
+                    shCore(org.mozilla.javascript.Context.toString(args[0]), o);
+                    return o[0] == null ? "" : o[0];
                 }
             });
 
@@ -164,7 +188,9 @@ public class TaskExecutor {
             });
 
             try {
-                rc.evaluateString(scope, code, fileName, 1, null);
+                String result = org.mozilla.javascript.Context.toString(
+                        rc.evaluateString(scope, code, fileName, 1, null));
+                if (out != null) out[0] = result;
             } catch (JavaScriptException je) {
                 if (!"exit".equals(je.getValue())) {
                     exitCode[0] = 1;
