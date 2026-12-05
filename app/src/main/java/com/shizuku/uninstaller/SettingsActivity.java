@@ -3,6 +3,7 @@ package com.shizuku.uninstaller;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -42,6 +43,13 @@ public class SettingsActivity extends Activity {
             }
         });
         dialog.setView(v);
+        //弹窗以任何方式关闭（点完成/点外部/按返回）都直接退出本Activity，避免残留阴影
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface dialogInterface) {
+                finish();
+            }
+        });
         dialog.show();
     }
 }
