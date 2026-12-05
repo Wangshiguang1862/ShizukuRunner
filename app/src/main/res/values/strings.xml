@@ -2,4 +2,5 @@
 <resources>
     <string name="icon">@drawable/icon</string>
     <string name="cat">@drawable/icon</string>
+    <string name="shortcut_run">执行任务</string>
 </resources>
