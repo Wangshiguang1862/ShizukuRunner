@@ -108,8 +108,6 @@ public class MainActivity extends Activity {
                 });
     }
 
-    private void showHelp() {
-
         //shizuku返回授权结果时将执行RL函数
         Shizuku.addRequestPermissionResultListener(RL);
 
@@ -140,6 +138,7 @@ public class MainActivity extends Activity {
                         .show();
             }
         });
+    }
 
 
     private void showHelp() {
