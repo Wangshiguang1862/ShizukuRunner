@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import org.mozilla.javascript.BaseFunction;
 import org.mozilla.javascript.JavaScriptException;
@@ -40,9 +42,26 @@ public class TaskExecutor {
         return f;
     }
 
+    // ===== 新增：检查Shizuku是否已授权（未授权返回false，不抛异常） =====
+    public static boolean isReady() {
+        try {
+            if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                return true;
+        } catch (Exception ignored) {}
+        return false;
+    }
+
     public static void runAll(Context ctx, File[] tasks) {
         SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
         boolean notifyOn = sp.getBoolean("notify", true);
+
+        // ===== 新增：未授权时静默跳过，不执行、不通知，只留日志说明 =====
+        if (!isReady()) {
+            appendLog(ctx, new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date())
+                    + " | 任务被跳过：Shizuku未授权（请先打开应用完成授权）\n"
+                    + "----------------------------------------\n");
+            return;
+        }
 
         Arrays.sort(tasks);
         int ok = 0, fail = 0;
@@ -66,6 +85,12 @@ public class TaskExecutor {
             }
             long ms = System.currentTimeMillis() - t0;
 
+            // ===== 新增：一次性任务（.once.sh / .once.js）执行成功后自动删除 =====
+            if (code == 0 && (name.endsWith(".once.sh") || name.endsWith(".once.js"))) {
+                f.delete();
+                log.append("  （一次性任务，已自动删除）\n");
+            }
+
             if (code == 0) {
                 ok++;
             } else {
@@ -80,7 +105,6 @@ public class TaskExecutor {
                .append(" | 返回").append(code)
                .append(String.format(Locale.ROOT, " | %.2f秒%n", ms / 1000f));
 
-            // ===== 命令输出写入日志（最多2000字），空输出则标注 =====
             String o = out[0] == null ? "" : out[0].trim();
             if (o.isEmpty()) {
                 log.append("  [无输出]\n");
@@ -93,7 +117,7 @@ public class TaskExecutor {
 
         appendLog(ctx, log.toString());
         saveLastResult(ctx, ok, fail);
-        if (notifyOn) notifyResult(ctx, ok, fail, failSummary);
+        if (notifyOn && ok + fail > 0) notifyResult(ctx, ok, fail, failSummary);
         TaskWidgetProvider.refreshAll(ctx);
     }
 
@@ -126,134 +150,3 @@ public class TaskExecutor {
             os.write((cmd + "\nexit\n").getBytes());
             os.flush();
             os.close();
-            StringBuilder sb = new StringBuilder();
-            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()));
-            String line;
-            while ((line = r.readLine()) != null) sb.append(line).append('\n');
-            BufferedReader er = new BufferedReader(new InputStreamReader(p.getErrorStream()));
-            while ((line = er.readLine()) != null) sb.append(line).append('\n');
-            p.waitFor();
-            if (out != null) out[0] = sb.toString();
-            return p.exitValue();
-        } catch (Exception e) {
-            if (out != null) out[0] = "ERR:" + e.getMessage();
-            return -1;
-        } finally {
-            if (p != null) {
-                try {
-                    if (Build.VERSION.SDK_INT >= 26) p.destroyForcibly();
-                    else p.destroy();
-                } catch (Exception ignored) {}
-            }
-        }
-    }
-
-    private static int jsExec(Context ctx, final String fileName, String code, String[] errInfo, String[] out) {
-        try {
-            org.mozilla.javascript.Context rc = org.mozilla.javascript.Context.enter();
-            rc.setOptimizationLevel(-1);
-            Scriptable scope = rc.initStandardObjects();
-
-            ScriptableObject.putProperty(scope, "sh", new BaseFunction() {
-                @Override
-                public Object call(org.mozilla.javascript.Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
-                    if (args.length < 1) return "";
-                    String[] o = new String[1];
-                    shCore(org.mozilla.javascript.Context.toString(args[0]), o);
-                    return o[0] == null ? "" : o[0];
-                }
-            });
-
-            ScriptableObject.putProperty(scope, "log", new BaseFunction() {
-                @Override
-                public Object call(org.mozilla.javascript.Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
-                    if (args.length < 1) return null;
-                    StringBuilder sb = new StringBuilder();
-                    sb.append(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date()))
-                      .append(" | ").append(fileName)
-                      .append(" | ").append(org.mozilla.javascript.Context.toString(args[0]))
-                      .append('\n');
-                    appendLog(ctx, sb.toString());
-                    return null;
-                }
-            });
-
-            final int[] exitCode = new int[]{0};
-            ScriptableObject.putProperty(scope, "exit", new BaseFunction() {
-                @Override
-                public Object call(org.mozilla.javascript.Context cx, Scriptable s, Scriptable thisObj, Object[] args) {
-                    exitCode[0] = args.length > 0 ? (int) org.mozilla.javascript.Context.toNumber(args[0]) : 0;
-                    throw new JavaScriptException("exit", null, 0);
-                }
-            });
-
-            try {
-                String result = org.mozilla.javascript.Context.toString(
-                        rc.evaluateString(scope, code, fileName, 1, null));
-                if (out != null) out[0] = result;
-            } catch (JavaScriptException je) {
-                if (!"exit".equals(je.getValue())) {
-                    exitCode[0] = 1;
-                    errInfo[0] = "第" + je.lineNumber() + "行: " + je.getMessage();
-                }
-            } catch (Exception e) {
-                appendLog(ctx, fileName + " | JS错误: " + e.getMessage() + "\n");
-                exitCode[0] = 1;
-                errInfo[0] = e.getMessage();
-            }
-            return exitCode[0];
-        } finally {
-            org.mozilla.javascript.Context.exit();
-        }
-    }
-
-    private static String read(File f) {
-        try {
-            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f)));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = r.readLine()) != null) sb.append(line).append('\n');
-            r.close();
-            String s = sb.toString();
-            if (s.length() > 0 && s.charAt(0) == '\uFEFF') s = s.substring(1);
-            return s;
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    private static void appendLog(Context ctx, String s) {
-        try {
-            File dir = ctx.getExternalFilesDir(null);
-            if (dir == null) return;
-            FileOutputStream fos = new FileOutputStream(new File(dir, "task_log.txt"), true);
-            fos.write(s.getBytes());
-            fos.close();
-        } catch (Exception ignored) {}
-    }
-
-    private static void notifyResult(Context ctx, int ok, int fail, String failSummary) {
-        try {
-            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            String id = "task";
-            if (Build.VERSION.SDK_INT >= 26) {
-                nm.createNotificationChannel(new NotificationChannel(id, "自动任务", NotificationManager.IMPORTANCE_DEFAULT));
-            }
-            String text;
-            if (fail == 0) {
-                text = String.format(Locale.ROOT, "执行成功 %d 条", ok);
-            } else {
-                text = String.format(Locale.ROOT, "成功%d条 失败%d条", ok, fail);
-                if (failSummary != null) text += " | " + failSummary;
-                text += "，详情见task_log.txt";
-            }
-            Notification n = new Notification.Builder(ctx, id)
-                    .setSmallIcon(android.R.drawable.ic_menu_manage)
-                    .setContentTitle("ShizukuRunner 自动任务")
-                    .setContentText(text)
-                    .setAutoCancel(true)
-                    .build();
-            nm.notify(1001, n);
-        } catch (Exception ignored) {}
-    }
-}
