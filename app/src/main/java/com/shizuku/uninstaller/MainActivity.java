@@ -144,15 +144,40 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 统一处理 run_task=true 的触发Intent（onCreate冷启动 / onNewIntent热启动共用）。
-     * 返回 true 表示本次启动是任务触发，调用方应结束Activity。
+     * 统一处理任务触发（onCreate冷启动 / onNewIntent热启动共用）。
+     * 返回 true 表示本次启动应结束Activity，调用方直接return。
+     *
+     * 触发规则：
+     *  - 带参数的触发（快捷方式/widget/外部Intent，run_task=true 或 action=RUN_TASK）：
+     *      无论静默开关状态，强制执行（可带 task_name 指定脚本）。
+     *  - 无参数调起（智慧空间/点图标）：
+     *      看"静默执行"开关：开→静默执行 auto_ 前缀脚本并退出；关→进主界面。
      */
     private boolean handleRunIntent(Intent intent) {
-        if (intent == null || intent.getExtras() == null) return false;
-        Object rv = intent.getExtras().get("run_task");
-        boolean runNow = rv instanceof Boolean ? (Boolean) rv
-                : rv != null && Boolean.parseBoolean(rv.toString());
-        if (!runNow) return false;
+        boolean forced = false;      // 是否强制执行（带参数触发）
+        String taskName = null;      // 指定执行的脚本名（不含扩展名也可）
+        if (intent != null) {
+            if (intent.getExtras() != null) {
+                Object rv = intent.getExtras().get("run_task");
+                forced = rv instanceof Boolean ? (Boolean) rv
+                        : rv != null && Boolean.parseBoolean(rv.toString());
+                Object tn = intent.getExtras().get("task_name");
+                if (tn != null) taskName = tn.toString();
+            }
+            if (!forced && "com.shizuku.uninstaller.RUN_TASK".equals(intent.getAction())) {
+                forced = true;
+                Uri d = intent.getData();
+                if (d != null) taskName = d.getQueryParameter("name");
+            }
+        }
+
+        SharedPreferences ssp = getSharedPreferences("settings", MODE_PRIVATE);
+        boolean silent = ssp.getBoolean("silent", true);
+
+        // 无参数调起（智慧空间/图标）：开关关 → 进主界面
+        if (!forced && !silent) return false;
+        // 带参数但无 run_task 也没有任何脚本参数且开关关：进主界面（外部误调保护）
+        // （forced=true 一定是明确触发，不再拦截）
 
         File taskDir = TaskExecutor.getTaskDir(this);
         File[] tasks = taskDir != null ? taskDir.listFiles() : null;
@@ -168,12 +193,13 @@ public class MainActivity extends Activity {
         if (!hasScript) return false; // 没有脚本则继续走正常界面
 
         final File[] ft = tasks;
+        final String fname = taskName;
+        final boolean autoOnly = !forced; // 开关触发的无参数调起：只跑 auto_ 前缀
         final Context appCtx = getApplicationContext();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                // 冷启动时Shizuku binder尚未连接，isReady()会失败导致静默跳过。
-                // 这里轮询等待binder就绪，最多3秒。
+                // 冷启动时Shizuku binder尚未连接，轮询等待就绪，最多3秒
                 long deadline = System.currentTimeMillis() + 3000;
                 while (System.currentTimeMillis() < deadline) {
                     try {
@@ -181,7 +207,7 @@ public class MainActivity extends Activity {
                     } catch (Throwable ignored) {}
                     try { Thread.sleep(200); } catch (InterruptedException e) { return; }
                 }
-                TaskExecutor.runAll(appCtx, ft);
+                TaskExecutor.runSelected(appCtx, ft, fname, autoOnly);
             }
         }).start();
         finish();
