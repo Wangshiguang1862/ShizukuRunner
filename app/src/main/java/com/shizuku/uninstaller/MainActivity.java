@@ -208,9 +208,11 @@ public class MainActivity extends Activity {
                     } catch (Throwable ignored) {}
                     try { Thread.sleep(200); } catch (InterruptedException e) { return; }
                 }
-                String src = intent.getStringExtra("source");
-                if (src == null || src.isEmpty()) src = "外部调起";
-                TaskExecutor.runSelected(MainActivity.this, TaskExecutor.getTaskDir(MainActivity.this).listFiles(), taskName, autoOnly, src);
+                final String fTaskName = taskName;
+                final boolean fAutoOnly = autoOnly;
+                String src0 = intent.getStringExtra("source");
+                final String src = (src0 == null || src0.isEmpty()) ? "外部调起" : src0;
+                TaskExecutor.runSelected(MainActivity.this, TaskExecutor.getTaskDir(MainActivity.this).listFiles(), fTaskName, fAutoOnly, src);
 
             }
         }).start();
