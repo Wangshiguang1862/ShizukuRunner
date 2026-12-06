@@ -118,12 +118,12 @@ public class TaskExecutor {
                .append(" | 返回").append(code)
                .append(String.format(Locale.ROOT, " | %.2f秒%n", ms / 1000f));
 
-            // ===== 命令输出写入日志（最多2000字），空输出则标注 =====
+            // ===== 命令输出写入日志（最多20000字），空输出则标注 =====
             String o = out[0] == null ? "" : out[0].trim();
             if (o.isEmpty()) {
                 log.append("  [无输出]\n");
             } else {
-                if (o.length() > 5000) o = o.substring(0, 5000) + "\n…(已截断)";
+                if (o.length() > 20000) o = o.substring(0, 20000) + "\n…(已截断)";
                 log.append("  ----输出----\n").append(o).append("\n  ----结束----\n");
             }
             log.append("----------------------------------------\n");
