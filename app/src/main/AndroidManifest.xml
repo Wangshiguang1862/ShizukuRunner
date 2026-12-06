@@ -46,6 +46,8 @@
         <activity
             android:name=".Exec"
             android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.shizuku.uninstaller.exec"/>
             android:excludeFromRecents="true"/>
         <activity
             android:name=".SettingsActivity"
