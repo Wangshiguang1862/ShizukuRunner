@@ -122,7 +122,7 @@ public class TaskExecutor {
             if (o.isEmpty()) {
                 log.append("  [无输出]\n");
             } else {
-                if (o.length() > 2000) o = o.substring(0, 2000) + "\n…(已截断)";
+                if (o.length() > 5000) o = o.substring(0, 5000) + "\n…(已截断)";
                 log.append("  ----输出----\n").append(o).append("\n  ----结束----\n");
             }
             log.append("----------------------------------------\n");
