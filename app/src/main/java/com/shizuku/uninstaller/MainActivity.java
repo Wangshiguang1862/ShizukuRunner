@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
                     try { Thread.sleep(200); } catch (InterruptedException e) { return; }
                 }
                 
-                TaskExecutor.runSelected(MainActivity.this, TaskExecutor.getTaskDir(MainActivity.this).listFiles(), fTaskName, fAutoOnly, fsrc);
+                TaskExecutor.runSelected(MainActivity.this, TaskExecutor.getTaskDir(MainActivity.this).listFiles(), fTaskName, fAutoOnly, fSrc);
 
             }
         }).start();
