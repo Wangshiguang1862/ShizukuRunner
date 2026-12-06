@@ -336,9 +336,9 @@ public class TaskExecutor {
             }
             String text;
             if (fail == 0) {
-                text = String.format(Locale.ROOT, "[%s] 执行成功 %d 条", source, ok);
+                text = String.format(Locale.ROOT, " 执行成功 %d 条", ok);
             } else {
-                text = String.format(Locale.ROOT, "[%s] 成功%d条 失败%d条", source, ok, fail);
+                text = String.format(Locale.ROOT, " 成功%d条 失败%d条", ok, fail);
                 if (failSummary != null) text += " | " + failSummary;
             }
 
