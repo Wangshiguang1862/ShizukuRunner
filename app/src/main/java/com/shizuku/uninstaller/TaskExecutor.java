@@ -64,7 +64,7 @@ public class TaskExecutor {
                     .format(new Date()) + " | 任务被跳过: Shizuku未就绪\n");
             return;
         }
-    }
+    
     /**
      * 按条件执行任务：
      *  - taskName 非空 → 只执行文件名（去扩展名）等于它的脚本
@@ -155,7 +155,7 @@ public class TaskExecutor {
         if (notifyOn && ok + fail > 0) notifyResult(ctx, ok, fail, failSummary);
         TaskWidgetProvider.refreshAll(ctx);
     }
-
+}
     private static void saveLastResult(Context ctx, int ok, int fail) {
         SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
         sp.edit()
