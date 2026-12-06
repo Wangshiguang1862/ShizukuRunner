@@ -213,8 +213,6 @@ public class MainActivity extends Activity {
             }
         }
 
-        }
-
         // ===== 第一步：Shizuku 授权检查，优先于一切静默逻辑 =====
         // 未授权（或binder未连接）→ 一律回主界面，让 onCreate 里的授权流程正常跑
         boolean granted = false;
