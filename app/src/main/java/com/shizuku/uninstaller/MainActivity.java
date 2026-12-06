@@ -197,6 +197,11 @@ public class MainActivity extends Activity {
         final String fname = taskName;
         final boolean autoOnly = !forced; // 开关触发的无参数调起：只跑 auto_ 前缀
         final Context appCtx = getApplicationContext();
+        final String fTaskName = taskName;
+        final boolean fAutoOnly = autoOnly;
+        String src0 = intent.getStringExtra("source");
+        final String fSrc = (src0 == null || src0.isEmpty()) ? "外部调起" : src0;
+
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -208,10 +213,7 @@ public class MainActivity extends Activity {
                     } catch (Throwable ignored) {}
                     try { Thread.sleep(200); } catch (InterruptedException e) { return; }
                 }
-                final String fTaskName = taskName;
-                final boolean fAutoOnly = autoOnly;
-                String src0 = intent.getStringExtra("source");
-                final String src = (src0 == null || src0.isEmpty()) ? "外部调起" : src0;
+                
                 TaskExecutor.runSelected(MainActivity.this, TaskExecutor.getTaskDir(MainActivity.this).listFiles(), fTaskName, fAutoOnly, src);
 
             }
