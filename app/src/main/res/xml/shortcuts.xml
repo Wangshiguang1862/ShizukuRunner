@@ -12,7 +12,5 @@
     <extra android:name="run_task" android:value="true" />
     <extra android:name="source" android:value="应用内" />
         </intent>
-
-        </intent>
     </shortcut>
 </shortcuts>
