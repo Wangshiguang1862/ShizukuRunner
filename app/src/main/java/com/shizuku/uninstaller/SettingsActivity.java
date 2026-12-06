@@ -55,6 +55,7 @@ public class SettingsActivity extends Activity {
                 sp.edit().putBoolean("silent", v).apply();
             }
         });
+        
         swNotify.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton b, boolean v) {
