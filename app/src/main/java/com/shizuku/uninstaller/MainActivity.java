@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
                 }
                 String src = intent.getStringExtra("source");
                 if (src == null || src.isEmpty()) src = "外部调起";
-                TaskExecutor.runSelected(this, list, taskName, autoOnly, src);
+                TaskExecutor.runSelected(this, TaskExecutor.getTaskDir(this).listFiles(), taskName, autoOnly, src);
 
             }
         }).start();
