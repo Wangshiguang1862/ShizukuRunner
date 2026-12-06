@@ -31,16 +31,18 @@ public class TaskExecutor {
 
     // ===== 任务目录：优先用户设置的自定义目录，否则用私有目录 =====
     public static File getTaskDir(Context ctx) {
-        SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
-        String custom = sp.getString("task_dir", "");
-        if (!custom.isEmpty()) {
-            File f = new File(custom);
-            if (f.exists() || f.mkdirs()) return f;
-        }
-        File f = new File(ctx.getExternalFilesDir(null), "tasks");
-        if (!f.exists()) f.mkdirs();
-        return f;
+    SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    String custom = sp.getString("task_dir", "");
+    if (!custom.isEmpty()) {
+        File f = new File(custom);
+        if (f.exists() || f.mkdirs()) return f;
     }
+    // 默认改到 Download 下，卸载不删
+    File f = new File(android.os.Environment.getExternalStoragePublicDirectory(
+            android.os.Environment.DIRECTORY_DOWNLOADS), "ShizukuRunner/tasks");
+    if (!f.exists()) f.mkdirs();
+    return f;
+}
 
     // ===== 检查Shizuku是否已授权（未授权返回false，不抛异常） =====
     public static boolean isReady() {
