@@ -137,9 +137,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        
         // singleTask模式下app已在后台时，卡片/快捷方式触发走这里而非onCreate
         setIntent(intent); // 防止getIntent()拿到旧Intent
-        handleRunIntent(intent);
+        if (handleRunIntent(intent)) return;
     }
 
     /**
