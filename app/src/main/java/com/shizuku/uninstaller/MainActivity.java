@@ -32,6 +32,7 @@ import android.widget.ListView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.File;
 
 import rikka.shizuku.Shizuku;
 
