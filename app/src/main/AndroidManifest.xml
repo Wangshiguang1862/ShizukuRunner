@@ -24,6 +24,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+            
+        <intent-filter>
+            <action android:name="com.shizuku.uninstaller.RUN_TASK" />
+            <category android:name="android.category.DEFAULT" />
+            <data android:scheme="shizuku" android:host="run" />
+        </intent-filter>
         
         <intent-filter>
             <action android:name="com.shizuku.uninstaller.RUN_TASK" />
