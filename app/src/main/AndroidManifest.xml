@@ -24,7 +24,7 @@
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
-                        <!-- 对外接口：其他应用（Tasker/MacroDroid等）可显式调起执行任务 -->
+            <!-- 对外接口：其他应用（Tasker/MacroDroid等）可显式调起执行任务 -->
             <intent-filter>
                 <action android:name="com.shizuku.uninstaller.RUN_TASK" />
                 <category android:name="android.intent.category.DEFAULT" />
