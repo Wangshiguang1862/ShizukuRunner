@@ -64,6 +64,37 @@ public class TaskExecutor {
                     .format(new Date()) + " | 任务被跳过: Shizuku未就绪\n");
             return;
         }
+    
+    /**
+     * 按条件执行任务：
+     *  - taskName 非空 → 只执行文件名（去扩展名）等于它的脚本
+     *  - 否则 autoOnly=true → 只执行文件名以 auto_ 开头的脚本
+     *  - 否则 → 全部执行
+     * 内部复用 runAll 的核心逻辑。
+     */
+    public static void runSelected(Context ctx, File[] tasks, String taskName, boolean autoOnly) {
+        java.util.ArrayList<File> list = new java.util.ArrayList<>();
+        for (File f : tasks) {
+            if (!f.isFile()) continue;
+            String n = f.getName().toLowerCase(Locale.ROOT);
+            if (!n.endsWith(".sh") && !n.endsWith(".js")) continue;
+            if (taskName != null && !taskName.isEmpty()) {
+                String base = f.getName();
+                int dot = base.lastIndexOf('.');
+                if (dot > 0) base = base.substring(0, dot);
+                if (!base.equalsIgnoreCase(taskName)) continue;
+            } else if (autoOnly && !f.getName().startsWith("auto_")) {
+                continue;
+            }
+            list.add(f);
+        }
+        if (list.isEmpty()) {
+            appendLog(ctx, new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT)
+                    .format(new Date()) + " | 没有匹配的任务脚本\n");
+            return;
+        }
+        runAll(ctx, list.toArray(new File[0]));
+    }
 
 
         Arrays.sort(tasks);
