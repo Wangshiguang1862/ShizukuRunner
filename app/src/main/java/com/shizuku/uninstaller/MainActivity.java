@@ -209,38 +209,7 @@ public class MainActivity extends Activity {
         return true;
     }
 
-        SharedPreferences ssp = getSharedPreferences("settings", MODE_PRIVATE);
-        boolean silent = ssp.getBoolean("silent", true);
-
-        // 无参数调起（智慧空间/图标）：开关关 → 进主界面
-        if (!forced && !silent) return false;
-
-        // ===== 统一走 listTasks：自定义目录无效时自动回退默认目录并写日志 =====
-        final File[] tasks = TaskExecutor.listTasks(this);
-        final String fname = taskName;
-        final boolean autoOnly = !forced; // 无参数调起：只跑 auto_ 前缀脚本
-        final String src0 = intent == null ? null : intent.getStringExtra("source");
-        final String fSrc = (src0 == null || src0.isEmpty()) ? "外部调起" : src0;
-
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                // 冷启动时Shizuku binder尚未连接，轮询等待就绪，最多3秒
-                long deadline = System.currentTimeMillis() + 3000;
-                while (System.currentTimeMillis() < deadline) {
-                    try {
-                        if (Shizuku.pingBinder()) break;
-                    } catch (Throwable ignored) {}
-                    try { Thread.sleep(200); } catch (InterruptedException e) { return; }
-                }
-                TaskExecutor.runSelected(MainActivity.this, tasks, fname, autoOnly, fSrc);
-            }
-        }).start();
-        finish();
-        return true;
-    }
-
-
+        
     private void showHelp() {
         //展示帮助界面
         View v = LayoutInflater.from(MainActivity.this).inflate(R.layout.help, null);
