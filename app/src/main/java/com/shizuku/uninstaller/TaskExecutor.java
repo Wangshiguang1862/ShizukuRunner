@@ -29,19 +29,30 @@ import rikka.shizuku.Shizuku;
 
 public class TaskExecutor {
 
-    // ===== 任务目录：优先用户设置的自定义目录，否则用私有目录 =====
+    // ===== 任务目录：优先用户设置的自定义目录；无效时自动回退默认目录并写日志 =====
     public static File getTaskDir(Context ctx) {
-    SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
-    String custom = sp.getString("task_dir", "").trim();
+        SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        String custom = sp.getString("task_dir", "").trim();
+        File def = new File(ctx.getExternalFilesDir(null), "tasks");
+        if (!def.exists()) def.mkdirs();
 
-    if (!custom.isEmpty()) {
-        File f = new File(custom);
-        return f.isDirectory() ? f : null;   // 指定了就只认它，无效返回 null
+        if (!custom.isEmpty()) {
+            File f = new File(custom);
+            if (f.isDirectory()) return f;
+            appendLog(ctx, new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT)
+                    .format(new Date()) + " | 自定义任务目录无效，回退默认: " + custom + "\n");
+        }
+        return def;
     }
-    File f = new File(ctx.getExternalFilesDir(null), "tasks");  // 默认私有目录
-    if (!f.exists()) f.mkdirs();
-    return f;
-}
+
+    // ===== 统一的脚本列表入口：所有调用方都用这个，绝不返回null =====
+    public static File[] listTasks(Context ctx) {
+        File dir = getTaskDir(ctx);
+        File[] fs = dir.listFiles();
+        if (fs == null) fs = new File[0];
+        Arrays.sort(fs);
+        return fs;
+    }
 
     // ===== 检查Shizuku是否已授权（未授权返回false，不抛异常） =====
     public static boolean isReady() {
@@ -59,11 +70,11 @@ public class TaskExecutor {
     public static void runAll(Context ctx, File[] tasks, String source) {
         SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
         boolean notifyOn = sp.getBoolean("notify", true);
+        boolean silent = sp.getBoolean("silent", true);
 
-
-        // ===== 未授权时静默跳过：不执行、不通知，只留日志说明 =====
+        // ===== 未授权时静默跳过：静默模式不弹Toast，只留日志 =====
         if (!isReady()) {
-            android.widget.Toast.makeText(ctx,
+            if (!silent) android.widget.Toast.makeText(ctx,
                     "任务被跳过: Shizuku未就绪",
                     android.widget.Toast.LENGTH_SHORT).show();
             appendLog(ctx, new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT)
@@ -142,7 +153,7 @@ public class TaskExecutor {
      *  - taskName 非空 → 只执行文件名（去扩展名）等于它的脚本
      *  - 否则 autoOnly=true → 只执行文件名以 auto_ 开头的脚本
      *  - 否则 → 全部执行
-     * 内部复用 runAll 的核心逻辑。
+     * 内部复用 runAll 的核心逻辑。空列表只写日志，不弹任何界面。
      */
     public static void runSelected(Context ctx, File[] tasks, String taskName, boolean autoOnly) {
         runSelected(ctx, tasks, taskName, autoOnly, "手动");
@@ -150,23 +161,26 @@ public class TaskExecutor {
 
     public static void runSelected(Context ctx, File[] tasks, String taskName, boolean autoOnly, String source) {
         java.util.ArrayList<File> list = new java.util.ArrayList<>();
-        for (File f : tasks) {
-            if (!f.isFile()) continue;
-            String n = f.getName().toLowerCase(Locale.ROOT);
-            if (!n.endsWith(".sh") && !n.endsWith(".js")) continue;
-            if (taskName != null && !taskName.isEmpty()) {
-                String base = f.getName();
-                int dot = base.lastIndexOf('.');
-                if (dot > 0) base = base.substring(0, dot);
-                if (!base.equalsIgnoreCase(taskName)) continue;
-            } else if (autoOnly && !f.getName().startsWith("auto_")) {
-                continue;
+        if (tasks != null) {
+            for (File f : tasks) {
+                if (!f.isFile()) continue;
+                String n = f.getName().toLowerCase(Locale.ROOT);
+                if (!n.endsWith(".sh") && !n.endsWith(".js")) continue;
+                if (taskName != null && !taskName.isEmpty()) {
+                    String base = f.getName();
+                    int dot = base.lastIndexOf('.');
+                    if (dot > 0) base = base.substring(0, dot);
+                    if (!base.equalsIgnoreCase(taskName)) continue;
+                } else if (autoOnly && !f.getName().startsWith("auto_")) {
+                    continue;
+                }
+                list.add(f);
             }
-            list.add(f);
         }
         if (list.isEmpty()) {
             appendLog(ctx, new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT)
-                    .format(new Date()) + " | 没有匹配的任务脚本\n");
+                    .format(new Date()) + " | 没有匹配的任务脚本（目录: "
+                    + getTaskDir(ctx).getAbsolutePath() + "）\n");
             return;
         }
         runAll(ctx, list.toArray(new File[0]), source);
@@ -326,7 +340,7 @@ public class TaskExecutor {
         } catch (Exception ignored) {}
     }
 
-        private static void notifyResult(Context ctx, int ok, int fail, String failSummary,
+    private static void notifyResult(Context ctx, int ok, int fail, String failSummary,
                                      java.util.ArrayList<String> results, String source) {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
