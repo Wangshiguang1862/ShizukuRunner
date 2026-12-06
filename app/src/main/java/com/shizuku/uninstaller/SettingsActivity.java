@@ -20,6 +20,9 @@ import java.io.FileOutputStream;
 
 public class SettingsActivity extends Activity {
 
+    private EditText mEtDir;
+    private SharedPreferences mSp;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -38,19 +41,10 @@ public class SettingsActivity extends Activity {
         swSilent.setChecked(sp.getBoolean("silent", true));
         swNotify.setChecked(sp.getBoolean("notify", true));
 
-        final EditText etDir = findViewById(R.id.et_task_dir);
-        etDir.setText(sp.getString("task_dir", ""));
-        etDir.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-    @Override public void onFocusChange(View v, boolean hasFocus) {
-        if (!hasFocus) {
-            String d = etDir.getText().toString().trim();
-            sp.edit().putString("task_dir", d).apply();
-            Toast.makeText(SettingsActivity.this,
-                d.isEmpty() ? "已恢复默认目录" : "任务目录已保存：" + d,
-                Toast.LENGTH_SHORT).show();
-        }
-    }
-});
+        // ===== 任务目录（退出设置页时在 onPause 保存）=====
+        mSp = sp;
+        mEtDir = findViewById(R.id.et_task_dir);
+        mEtDir.setText(sp.getString("task_dir", ""));
 
         swSilent.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -120,6 +114,21 @@ public class SettingsActivity extends Activity {
             }
         });
     }
+    
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (mEtDir != null && mSp != null) {
+        String d = mEtDir.getText().toString().trim();
+        String old = mSp.getString("task_dir", "");
+        if (!d.equals(old)) {
+            mSp.edit().putString("task_dir", d).apply();
+            Toast.makeText(this,
+                d.isEmpty() ? "已恢复默认目录" : "任务目录已保存：" + d,
+                Toast.LENGTH_SHORT).show();
+        }
+    }
+}
 
     private void updateLogInfo(TextView tv, File log) {
         if (log.exists()) {
