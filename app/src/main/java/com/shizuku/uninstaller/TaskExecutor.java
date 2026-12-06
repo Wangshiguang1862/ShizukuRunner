@@ -348,7 +348,7 @@ public class TaskExecutor {
 
             Notification n = new Notification.Builder(ctx, id)
                     .setSmallIcon(android.R.drawable.ic_menu_manage)
-                    .setContentTitle("ShizukuRunner 自动任务")
+                    .setContentTitle(source)
                     .setContentText(text)
                     .setStyle(new Notification.BigTextStyle().bigText(big.toString()))
                     .setAutoCancel(true)
