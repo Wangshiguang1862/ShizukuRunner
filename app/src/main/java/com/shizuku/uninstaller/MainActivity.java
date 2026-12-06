@@ -242,7 +242,10 @@ public class MainActivity extends Activity {
 
         // ===== 槽位模式：命令直接转发给 Exec（复用透传通道），结束本Activity =====
         if (slotCmd != null) {
-            startActivity(new Intent(this, Exec.class).putExtra("content", slotCmd));
+            startActivity(new Intent(this, Exec.class)
+            .putExtra("content", slotCmd)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+
             finish();
             return true;
         }
