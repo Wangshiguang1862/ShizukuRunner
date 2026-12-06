@@ -33,9 +33,6 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.File;
-import java.util.Locale;
-
 import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
@@ -153,6 +150,7 @@ public class MainActivity extends Activity {
      *      无论静默开关状态，强制执行（可带 task_name 指定脚本）。
      *  - 无参数调起（智慧空间/点图标）：
      *      看"静默执行"开关：开→静默执行 auto_ 前缀脚本并退出；关→进主界面。
+     *      静默执行时无论有没有脚本都走 TaskExecutor（空列表只写日志不弹界面）。
      */
     private boolean handleRunIntent(Intent intent) {
         boolean forced = false;      // 是否强制执行（带参数触发）
@@ -177,29 +175,12 @@ public class MainActivity extends Activity {
 
         // 无参数调起（智慧空间/图标）：开关关 → 进主界面
         if (!forced && !silent) return false;
-        // 带参数但无 run_task 也没有任何脚本参数且开关关：进主界面（外部误调保护）
-        // （forced=true 一定是明确触发，不再拦截）
 
-        File taskDir = TaskExecutor.getTaskDir(this);
-        File[] tasks = taskDir != null ? taskDir.listFiles() : null;
-        boolean hasScript = false;
-        if (tasks != null) {
-            for (File f : tasks) {
-                if (f.isFile()) {
-                    String n = f.getName().toLowerCase(Locale.ROOT);
-                    if (n.endsWith(".sh") || n.endsWith(".js")) { hasScript = true; break; }
-                }
-            }
-        }
-        if (!hasScript) return false; // 没有脚本则继续走正常界面
-
-        final File[] ft = tasks;
+        // ===== 统一走 listTasks：自定义目录无效时自动回退默认目录并写日志 =====
+        final File[] tasks = TaskExecutor.listTasks(this);
         final String fname = taskName;
-        final boolean autoOnly = !forced; // 开关触发的无参数调起：只跑 auto_ 前缀
-        final Context appCtx = getApplicationContext();
-        final String fTaskName = taskName;
-        final boolean fAutoOnly = autoOnly;
-        String src0 = intent.getStringExtra("source");
+        final boolean autoOnly = !forced; // 无参数调起：只跑 auto_ 前缀脚本
+        final String src0 = intent == null ? null : intent.getStringExtra("source");
         final String fSrc = (src0 == null || src0.isEmpty()) ? "外部调起" : src0;
 
         new Thread(new Runnable() {
@@ -213,9 +194,7 @@ public class MainActivity extends Activity {
                     } catch (Throwable ignored) {}
                     try { Thread.sleep(200); } catch (InterruptedException e) { return; }
                 }
-                
-                TaskExecutor.runSelected(MainActivity.this, TaskExecutor.getTaskDir(MainActivity.this).listFiles(), fTaskName, fAutoOnly, fSrc);
-
+                TaskExecutor.runSelected(MainActivity.this, tasks, fname, autoOnly, fSrc);
             }
         }).start();
         finish();
