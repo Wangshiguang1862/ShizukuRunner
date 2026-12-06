@@ -10,6 +10,8 @@ import android.widget.CompoundButton;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.EditText;
+import android.view.View;
 
 import androidx.core.content.FileProvider;
 
@@ -35,6 +37,20 @@ public class SettingsActivity extends Activity {
 
         swSilent.setChecked(sp.getBoolean("silent", true));
         swNotify.setChecked(sp.getBoolean("notify", true));
+
+        final EditText etDir = findViewById(R.id.et_task_dir);
+        etDir.setText(sp.getString("task_dir", ""));
+        etDir.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+    @Override public void onFocusChange(View v, boolean hasFocus) {
+        if (!hasFocus) {
+            String d = etDir.getText().toString().trim();
+            sp.edit().putString("task_dir", d).apply();
+            Toast.makeText(SettingsActivity.this,
+                d.isEmpty() ? "已恢复默认目录" : "任务目录已保存：" + d,
+                Toast.LENGTH_SHORT).show();
+        }
+    }
+});
 
         swSilent.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
