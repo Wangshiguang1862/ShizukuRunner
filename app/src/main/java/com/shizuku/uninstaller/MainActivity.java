@@ -208,7 +208,10 @@ public class MainActivity extends Activity {
                     } catch (Throwable ignored) {}
                     try { Thread.sleep(200); } catch (InterruptedException e) { return; }
                 }
-                TaskExecutor.runSelected(appCtx, ft, fname, autoOnly);
+                String src = intent.getStringExtra("source");
+                if (src == null || src.isEmpty()) src = "外部调起";
+                TaskExecutor.runSelected(this, list, taskName, autoOnly, src);
+
             }
         }).start();
         finish();
