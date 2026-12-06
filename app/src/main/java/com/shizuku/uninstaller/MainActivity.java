@@ -156,7 +156,8 @@ public class MainActivity extends Activity {
     
      private boolean handleRunIntent(Intent intent) {
         boolean forced = false;      // 是否强制执行（带参数触发）
-        String taskName = null;      // 指定执行的脚本名（不含扩展名也可）
+        String taskName = null;      // 指定执行的脚本名
+        String slotCmd = null;       // 槽位模式下取出的命令（转发Exec）
         if (intent != null) {
             if (intent.getExtras() != null) {
                 Object rv = intent.getExtras().get("run_task");
@@ -164,12 +165,54 @@ public class MainActivity extends Activity {
                         : rv != null && Boolean.parseBoolean(rv.toString());
                 Object tn = intent.getExtras().get("task_name");
                 if (tn != null) taskName = tn.toString();
+                Object sl = intent.getExtras().get("slot");
+                if (sl != null) {
+                    try {
+                        int idx = Integer.parseInt(sl.toString().trim());
+                        if (idx >= 0 && idx <= 49) {
+                            SharedPreferences sp2 = getSharedPreferences(String.valueOf(idx), 0);
+                            String c = sp2.getString("content", null);
+                            if (c != null && c.length() > 0) {
+                                slotCmd = sp2.getBoolean("shell", false)
+                                        ? "whoami|grep root &> /dev/null && echo '提示:已将root降权至shell' 1>&2;"
+                                          + getApplicationInfo().nativeLibraryDir + "/libchid.so 2000 " + c
+                                          + " || " + c
+                                        : c;
+                                forced = true;
+                            }
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
             }
             if (!forced && "com.shizuku.uninstaller.RUN_TASK".equals(intent.getAction())) {
-                forced = true;
                 Uri d = intent.getData();
-                if (d != null) taskName = d.getQueryParameter("name");
+                boolean validUri = d != null && "run".equals(d.getHost());
+                if (d == null || validUri) {
+                    forced = true;
+                    if (d != null) {
+                        taskName = d.getQueryParameter("name");
+                        String sl = d.getQueryParameter("slot");
+                        if (sl != null) {
+                            try {
+                                int idx = Integer.parseInt(sl.trim());
+                                if (idx >= 0 && idx <= 49) {
+                                    SharedPreferences sp2 = getSharedPreferences(String.valueOf(idx), 0);
+                                    String c = sp2.getString("content", null);
+                                    if (c != null && c.length() > 0) {
+                                        slotCmd = sp2.getBoolean("shell", false)
+                                                ? "whoami|grep root &> /dev/null && echo '提示:已将root降权至shell' 1>&2;"
+                                                  + getApplicationInfo().nativeLibraryDir + "/libchid.so 2000 " + c
+                                                  + " || " + c
+                                                : c;
+                                    }
+                                }
+                            } catch (NumberFormatException ignored) {}
+                        }
+                    }
+                }
             }
+        }
+
         }
 
         // ===== 第一步：Shizuku 授权检查，优先于一切静默逻辑 =====
