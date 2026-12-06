@@ -64,8 +64,9 @@ public class SettingsActivity extends Activity {
         });
         
         swExt.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-    @Override
-    public void onCheckedChanged(CompoundButton b, boolean v) {
+        
+        @Override
+        public void onCheckedChanged(CompoundButton b, boolean v) {
         sp.edit().putBoolean("allow_external_task", v).apply();
     }
 });
