@@ -230,6 +230,24 @@ public class MainActivity extends Activity {
             return false; // 进主界面：Shizuku授权 + 通知权限申请都在正常流程里
         }
 
+        // ===== 外部指定任务安全开关（对 slot/name 均生效，默认关）=====
+        if (taskName != null || slotCmd != null) {
+            boolean allow = getSharedPreferences("settings", MODE_PRIVATE)
+                    .getBoolean("allow_external_task", false);
+            if (!allow) {
+                taskName = null;
+                slotCmd = null;
+                forced = false;   // 降级为普通调起（只跑 auto_ 前缀）
+            }
+        }
+
+        // ===== 槽位模式：命令直接转发给 Exec（复用透传通道），结束本Activity =====
+        if (slotCmd != null) {
+            startActivity(new Intent(this, Exec.class).putExtra("content", slotCmd));
+            finish();
+            return true;
+        }
+
         // ===== 第二步：静默开关（授权已就绪才走到这里）=====
         SharedPreferences ssp = getSharedPreferences("settings", MODE_PRIVATE);
         boolean silent = ssp.getBoolean("silent", true);
