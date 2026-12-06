@@ -46,6 +46,8 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         Intent run = new Intent(ctx, MainActivity.class);
         run.setAction(ACTION_RUN_TASK);
         run.putExtra("run_task", true);
+        run.putExtra("source", "桌面卡片");   // ← 新增：通知标题区分来源
+
         // requestCode用1区别于其他PendingIntent；FLAG_CANCEL_CURRENT保证拿到的总是最新Intent
         PendingIntent pi = PendingIntent.getActivity(ctx, 1, run,
                 PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
