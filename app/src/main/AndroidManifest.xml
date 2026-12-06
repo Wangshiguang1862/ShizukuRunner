@@ -20,13 +20,17 @@
             android:name=".MainActivity"
             android:launchMode="singleTask"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <action android:name="com.shizuku.uninstaller.RUN_TASK" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="shizukurunner" android:host="run" />
-            </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+        
+        <intent-filter>
+            <action android:name="com.shizuku.uninstaller.RUN_TASK" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:scheme="shizukurunner" android:host="run" />
+        </intent-filter>
+
 
             <!-- 长按桌面图标弹出快捷方式：执行任务 -->
             <meta-data
