@@ -148,8 +148,6 @@ public class TaskExecutor {
     }
 
     public static void runSelected(Context ctx, File[] tasks, String taskName, boolean autoOnly, String source) {
-
-    public static void runSelected(Context ctx, File[] tasks, String taskName, boolean autoOnly) {
         java.util.ArrayList<File> list = new java.util.ArrayList<>();
         for (File f : tasks) {
             if (!f.isFile()) continue;
@@ -171,8 +169,8 @@ public class TaskExecutor {
             return;
         }
         runAll(ctx, list.toArray(new File[0]), source);
-
     }
+
 
     private static void saveLastResult(Context ctx, int ok, int fail) {
         SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
