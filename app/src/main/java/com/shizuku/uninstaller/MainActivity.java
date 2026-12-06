@@ -153,7 +153,8 @@ public class MainActivity extends Activity {
      *      看"静默执行"开关：开→静默执行 auto_ 前缀脚本并退出；关→进主界面。
      *      静默执行时无论有没有脚本都走 TaskExecutor（空列表只写日志不弹界面）。
      */
-    private boolean handleRunIntent(Intent intent) {
+    
+     private boolean handleRunIntent(Intent intent) {
         boolean forced = false;      // 是否强制执行（带参数触发）
         String taskName = null;      // 指定执行的脚本名（不含扩展名也可）
         if (intent != null) {
@@ -170,6 +171,43 @@ public class MainActivity extends Activity {
                 if (d != null) taskName = d.getQueryParameter("name");
             }
         }
+
+        // ===== 第一步：Shizuku 授权检查，优先于一切静默逻辑 =====
+        // 未授权（或binder未连接）→ 一律回主界面，让 onCreate 里的授权流程正常跑
+        boolean granted = false;
+        try {
+            if (Shizuku.pingBinder()) {
+                granted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+            }
+        } catch (Throwable ignored) {}
+        if (!granted) {
+            try {
+                if (Shizuku.pingBinder()) Shizuku.requestPermission(0);
+            } catch (Throwable ignored) {}
+            return false; // 进主界面：Shizuku授权 + 通知权限申请都在正常流程里
+        }
+
+        // ===== 第二步：静默开关（授权已就绪才走到这里）=====
+        SharedPreferences ssp = getSharedPreferences("settings", MODE_PRIVATE);
+        boolean silent = ssp.getBoolean("silent", true);
+        if (!forced && !silent) return false; // 开关关 → 进主界面
+
+        // ===== 第三步：静默执行（有脚本没脚本都交给 TaskExecutor，空列表只写日志）=====
+        final File[] tasks = TaskExecutor.listTasks(this);
+        final String fname = taskName;
+        final boolean autoOnly = !forced;
+        final String src0 = intent == null ? null : intent.getStringExtra("source");
+        final String fSrc = (src0 == null || src0.isEmpty()) ? "外部调起" : src0;
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                TaskExecutor.runSelected(MainActivity.this, tasks, fname, autoOnly, fSrc);
+            }
+        }).start();
+        finish();
+        return true;
+    }
 
         SharedPreferences ssp = getSharedPreferences("settings", MODE_PRIVATE);
         boolean silent = ssp.getBoolean("silent", true);
