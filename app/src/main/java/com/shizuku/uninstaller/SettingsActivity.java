@@ -34,12 +34,15 @@ public class SettingsActivity extends Activity {
         Switch swNotify = findViewById(R.id.sw_notify);
         Switch swHide = findViewById(R.id.sw_hide);
         Switch sw50 = findViewById(R.id.sw_50);
+        Switch swExt = findViewById(R.id.sw_ext);
+
         TextView tvViewLog = findViewById(R.id.tv_view_log);
         TextView tvClearLog = findViewById(R.id.tv_clear_log);
         TextView tvLogInfo = findViewById(R.id.tv_log_info);
 
         swSilent.setChecked(sp.getBoolean("silent", true));
         swNotify.setChecked(sp.getBoolean("notify", true));
+        swExt.setChecked(sp.getBoolean("allow_external_task", false));
 
         // ===== 任务目录（退出设置页时在 onPause 保存）=====
         mSp = sp;
@@ -58,6 +61,13 @@ public class SettingsActivity extends Activity {
                 sp.edit().putBoolean("notify", v).apply();
             }
         });
+        
+        swExt.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+    @Override
+    public void onCheckedChanged(CompoundButton b, boolean v) {
+        sp.edit().putBoolean("allow_external_task", v).apply();
+    }
+});
 
         // ===== 旧版迁移的两个开关：存在 "data" SP，与 MainActivity 保持一致 =====
         final SharedPreferences dsp = getSharedPreferences("data", MODE_PRIVATE);
