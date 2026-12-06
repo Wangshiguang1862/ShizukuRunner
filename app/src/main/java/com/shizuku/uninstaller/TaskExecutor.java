@@ -52,8 +52,13 @@ public class TaskExecutor {
     }
 
     public static void runAll(Context ctx, File[] tasks) {
+        runAll(ctx, tasks, "手动");
+    }
+
+    public static void runAll(Context ctx, File[] tasks, String source) {
         SharedPreferences sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE);
         boolean notifyOn = sp.getBoolean("notify", true);
+
 
         // ===== 未授权时静默跳过：不执行、不通知，只留日志说明 =====
         if (!isReady()) {
@@ -67,6 +72,8 @@ public class TaskExecutor {
 
         Arrays.sort(tasks);
         int ok = 0, fail = 0;
+        java.util.ArrayList<String> results = new java.util.ArrayList<>();
+
         StringBuilder log = new StringBuilder();
         String failSummary = null;
 
@@ -95,12 +102,15 @@ public class TaskExecutor {
 
             if (code == 0) {
                 ok++;
+                results.add("✅ " + f.getName() + "（" + String.format(Locale.ROOT, "%.1f秒", ms / 1000f) + "）");
             } else {
                 fail++;
+                results.add("❌ " + f.getName() + (errInfo[0] == null ? "" : "：" + errInfo[0]));
                 if (failSummary == null) {
                     failSummary = f.getName() + (errInfo[0] == null ? "" : ": " + errInfo[0]);
                 }
             }
+
 
             log.append(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date()))
                .append(" | ").append(f.getName())
@@ -118,9 +128,11 @@ public class TaskExecutor {
             log.append("----------------------------------------\n");
         }
 
-        appendLog(ctx, log.toString());
+        appendLog(ctx, "===== 触发来源: " + source + " =====\n" + log.toString());
+
         saveLastResult(ctx, ok, fail);
-        if (notifyOn && ok + fail > 0) notifyResult(ctx, ok, fail, failSummary);
+        if (notifyOn && ok + fail > 0) notifyResult(ctx, ok, fail, failSummary, results, source);
+
         TaskWidgetProvider.refreshAll(ctx);
     }
 
@@ -131,6 +143,12 @@ public class TaskExecutor {
      *  - 否则 → 全部执行
      * 内部复用 runAll 的核心逻辑。
      */
+    public static void runSelected(Context ctx, File[] tasks, String taskName, boolean autoOnly) {
+        runSelected(ctx, tasks, taskName, autoOnly, "手动");
+    }
+
+    public static void runSelected(Context ctx, File[] tasks, String taskName, boolean autoOnly, String source) {
+
     public static void runSelected(Context ctx, File[] tasks, String taskName, boolean autoOnly) {
         java.util.ArrayList<File> list = new java.util.ArrayList<>();
         for (File f : tasks) {
@@ -152,7 +170,8 @@ public class TaskExecutor {
                     .format(new Date()) + " | 没有匹配的任务脚本\n");
             return;
         }
-        runAll(ctx, list.toArray(new File[0]));
+        runAll(ctx, list.toArray(new File[0]), source);
+
     }
 
     private static void saveLastResult(Context ctx, int ok, int fail) {
@@ -308,7 +327,8 @@ public class TaskExecutor {
         } catch (Exception ignored) {}
     }
 
-    private static void notifyResult(Context ctx, int ok, int fail, String failSummary) {
+        private static void notifyResult(Context ctx, int ok, int fail, String failSummary,
+                                     java.util.ArrayList<String> results, String source) {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             String id = "task";
@@ -317,19 +337,26 @@ public class TaskExecutor {
             }
             String text;
             if (fail == 0) {
-                text = String.format(Locale.ROOT, "执行成功 %d 条", ok);
+                text = String.format(Locale.ROOT, "[%s] 执行成功 %d 条", source, ok);
             } else {
-                text = String.format(Locale.ROOT, "成功%d条 失败%d条", ok, fail);
+                text = String.format(Locale.ROOT, "[%s] 成功%d条 失败%d条", source, ok, fail);
                 if (failSummary != null) text += " | " + failSummary;
-                text += "，详情见task_log.txt";
             }
+
+            StringBuilder big = new StringBuilder(text).append('\n');
+            int shown = Math.min(results.size(), 10);
+            for (int i = 0; i < shown; i++) big.append(results.get(i)).append('\n');
+            if (results.size() > 10) big.append("…其余 ").append(results.size() - 10).append(" 条见 task_log.txt");
+
             Notification n = new Notification.Builder(ctx, id)
                     .setSmallIcon(android.R.drawable.ic_menu_manage)
                     .setContentTitle("ShizukuRunner 自动任务")
                     .setContentText(text)
+                    .setStyle(new Notification.BigTextStyle().bigText(big.toString()))
                     .setAutoCancel(true)
                     .build();
             nm.notify(1001, n);
         } catch (Exception ignored) {}
     }
+
 }
