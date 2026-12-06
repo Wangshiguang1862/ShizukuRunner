@@ -11,9 +11,9 @@
 
     <application
         android:extractNativeLibs="true"
+        android:requestLegacyExternalStorage="true"
         android:icon="@string/icon"
         android:label="ShizukuRunner"
-        android:requestLegacyExternalStorage="true"
         android:theme="@android:style/Theme.DeviceDefault.Dialog">
 
         <activity
