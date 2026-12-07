@@ -7,14 +7,12 @@
         android:shortcutShortLabel="@string/shortcut_run">
         <intent
             android:action="com.shizuku.uninstaller.RUN_TASK"
+            android:data="shizuku://run?slot=0"
             android:targetPackage="com.shizuku.uninstaller"
             android:targetClass="com.shizuku.uninstaller.MainActivity">
             <extra
-                android:name="run_task"
-                android:value="true" />
-            <extra
                 android:name="source"
-                android:value="应用内" />
+                android:value="桌面快捷方式" />
         </intent>
     </shortcut>
 </shortcuts>
