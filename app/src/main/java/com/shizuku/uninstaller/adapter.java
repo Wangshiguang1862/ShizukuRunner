@@ -145,7 +145,7 @@ public class adapter extends BaseAdapter {
                     }
                 }, 200);
                 //【改动④】编辑对话框标题显示槽位号，方便与外部调用 slot=N 对账
-                new AlertDialog.Builder(mContext).setTitle("编辑命令（槽位 " + (slotIndex + 1) + "）").setView(v).setPositiveButton("完成", new DialogInterface.OnClickListener() {
+                new AlertDialog.Builder(mContext).setTitle("编辑命令（槽位 " + slotIndex + "）").setView(v).setPositiveButton("完成", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         b.edit().putString("content", editText.getText().toString()).putString("name", editText1.getText().toString()).putBoolean("shell", cb.isChecked()).apply();
@@ -168,7 +168,7 @@ public class adapter extends BaseAdapter {
             }
         } : voc);
         //【改动⑤】名称前显示两位数槽位编号（01~50），编号 = 外部调用参数 slot + 1
-        String slotNo = String.format("%02d", slotIndex + 1);
+        String slotNo = String.format("%02d", slotIndex);
         holder.texta.setText(existn ? slotNo + " 空" : slotNo + " " + b.getString("name", "空"));
         holder.texta.setTextColor(existc ? mContext.getResources().getColor(R.color.b) : mContext.getResources().getColor(R.color.a));
         holder.textb.setText(existc ? "空" : b.getString("content", "空"));
