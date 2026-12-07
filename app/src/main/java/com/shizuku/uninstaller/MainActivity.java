@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Html;
 import android.view.Gravity;
@@ -25,13 +26,13 @@ import android.view.animation.TranslateAnimation;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
-import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.File;
 
 import rikka.shizuku.Shizuku;
 
@@ -45,19 +46,33 @@ public class MainActivity extends Activity {
     ImageView iv;
     SharedPreferences sp;
     //shizuku监听授权结果
-    private final Shizuku.OnRequestPermissionResultListener RL = this::onRequestPermissionsResult;
+    private final Shizuku.OnRequestPermissionResultListener RL = this::onRequestPermissionResult;
 
 
-    private void onRequestPermissionsResult(int i, int i1) {
+    private void onRequestPermissionResult(int i, int i1) {
         check();
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // ===== 任务分流：仅当 Intent 携带 run_task=true 时才静默执行（桌面卡片/快捷方式触发） =====
+        if (handleRunIntent(getIntent())) {
+            return; // 已作为任务触发处理，直接结束，不进主界面
+        }
+        // ===== 分流结束，以下原代码一行未动 =====
+
         //根据系统深色模式自动切换软件的深色/亮色主题
         if (((UiModeManager) getSystemService(Service.UI_MODE_SERVICE)).getNightMode() == UiModeManager.MODE_NIGHT_NO)
             setTheme(android.R.style.Theme_DeviceDefault_Light_Dialog);
+        // 安卓13+申请通知权限（用字符串常量，兼容低compileSdk）
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+
         sp = getSharedPreferences("data", 0);
         //如果是初次开启，则展示help界面
         if (sp.getBoolean("first", true)) {
@@ -78,7 +93,7 @@ public class MainActivity extends Activity {
         C = findViewById(R.id.c);
         iv = findViewById(R.id.iv);
 
-        //设置猫猫图案的长按事件为展示帮助界面
+        //设置小猫图案的长按事件为展示帮助界面
         iv.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
             public boolean onLongClick(View view) {
@@ -100,6 +115,174 @@ public class MainActivity extends Activity {
 
         //为两列listView适配每个item的具体样式和总item数
         initlist();
+        //右上角退出按钮（按钮在 activity_main.xml 标题栏里）
+        findViewById(R.id.tv_exit).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("退出")
+                        .setMessage("确定退出应用？")
+                        .setPositiveButton("退出", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface di, int w) {
+                                finishAffinity();
+                            }
+                        })
+                        .setNegativeButton("取消", null)
+                        .show();
+            }
+        });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        
+        // singleTask模式下app已在后台时，卡片/快捷方式触发走这里而非onCreate
+        setIntent(intent); // 防止getIntent()拿到旧Intent
+        if (handleRunIntent(intent)) return;
+    }
+
+    /**
+     * 统一处理任务触发（onCreate冷启动 / onNewIntent热启动共用）。
+     * 返回 true 表示本次启动应结束Activity，调用方直接return。
+     *
+     * 触发规则：
+     *  - 外部调起（action=RUN_TASK）：必须开启"允许外部任务"开关，否则一律静默退出；
+     *      带 slot → 只执行该槽位（越界/空槽位 → 静默退出，绝不执行任何任务）；
+     *      带 name → 只执行指定脚本；
+     *      不带参数 → 不执行任何任务，静默退出（run-all 仅限内部入口）。
+     *  - 内部触发（extras run_task=true / 无参数调起）：行为不变，
+     *      无参数时看"静默执行"开关：开→执行 auto_ 前缀脚本并退出；关→进主界面。
+     */
+    private boolean handleRunIntent(Intent intent) {
+        boolean forced = false;      // 是否强制执行（带参数触发）
+        String taskName = null;      // 指定执行的脚本名
+        String slotCmd = null;       // 槽位模式下取出的命令（转发Exec）
+        boolean isExternal = intent != null
+                && "com.shizuku.uninstaller.RUN_TASK".equals(intent.getAction());
+
+        if (intent != null) {
+            if (intent.getExtras() != null) {
+                Object rv = intent.getExtras().get("run_task");
+                forced = rv instanceof Boolean ? (Boolean) rv
+                        : rv != null && Boolean.parseBoolean(rv.toString());
+                Object tn = intent.getExtras().get("task_name");
+                if (tn != null) taskName = tn.toString();
+                Object sl = intent.getExtras().get("slot");
+                if (sl != null) {
+                    try {
+                        int idx = Integer.parseInt(sl.toString().trim());
+                        if (idx >= 0 && idx <= 49) {
+                            SharedPreferences sp2 = getSharedPreferences(String.valueOf(idx), 0);
+                            String c = sp2.getString("content", null);
+                            if (c != null && c.length() > 0) {
+                                slotCmd = sp2.getBoolean("shell", false)
+                                        ? "whoami|grep root &> /dev/null && echo '提示:已将root降权至shell' 1>&2;"
+                                          + getApplicationInfo().nativeLibraryDir + "/libchid.so 2000 " + c
+                                          + " || " + c
+                                        : c;
+                                forced = true;
+                            }
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+            if (isExternal) {
+                Uri d = intent.getData();
+                boolean validUri = d != null && "run".equals(d.getHost());
+                if (d == null || validUri) {
+                    forced = true;
+                    if (d != null) {
+                        taskName = d.getQueryParameter("name");
+                        String sl = d.getQueryParameter("slot");
+                        if (sl != null) {
+                            boolean slotOk = false;   // 【修复①】跟踪槽位是否有效
+                            try {
+                                int idx = Integer.parseInt(sl.trim());
+                                if (idx >= 0 && idx <= 49) {
+                                    SharedPreferences sp2 = getSharedPreferences(String.valueOf(idx), 0);
+                                    String c = sp2.getString("content", null);
+                                    if (c != null && c.length() > 0) {
+                                        slotCmd = sp2.getBoolean("shell", false)
+                                                ? "whoami|grep root &> /dev/null && echo '提示:已将root降权至shell' 1>&2;"
+                                                  + getApplicationInfo().nativeLibraryDir + "/libchid.so 2000 " + c
+                                                  + " || " + c
+                                                : c;
+                                        slotOk = true;
+                                    }
+                                }
+                            } catch (NumberFormatException ignored) {}
+                            if (!slotOk) {            // 【修复①】带了slot但越界/空 → 静默退出
+                                finish();
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ===== 第一步：Shizuku 授权检查，优先于一切静默逻辑 =====
+        boolean granted = false;
+        try {
+            if (Shizuku.pingBinder()) {
+                granted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+            }
+        } catch (Throwable ignored) {}
+        if (!granted) {
+            try {
+                if (Shizuku.pingBinder()) Shizuku.requestPermission(0);
+            } catch (Throwable ignored) {}
+            return false;
+        }
+
+        // ===== 【修复②】外部调起安全开关：关 → 一律静默退出，不再降级 =====
+        if (isExternal) {
+            boolean allow = getSharedPreferences("settings", MODE_PRIVATE)
+                    .getBoolean("allow_external_task", false);
+            if (!allow) {
+                finish();
+                return true;
+            }
+        }
+
+        // ===== 槽位模式：命令直接转发给 Exec，结束本Activity =====
+        if (slotCmd != null) {
+            startActivity(new Intent(this, Exec.class)
+            .putExtra("content", slotCmd)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+
+            finish();
+            return true;
+        }
+
+        // ===== 【修复③】外部调起走到这里仍未指定有效任务 → 拒绝 run-all 兜底 =====
+        if (isExternal) {
+            finish();
+            return true;
+        }
+
+        // ===== 第二步：静默开关（仅内部入口会到这里）=====
+        SharedPreferences ssp = getSharedPreferences("settings", MODE_PRIVATE);
+        boolean silent = ssp.getBoolean("silent", true);
+        if (!forced && !silent) return false;
+
+        // ===== 第三步：静默执行 =====
+        final File[] tasks = TaskExecutor.listTasks(this);
+        final String fname = taskName;
+        final boolean autoOnly = !forced;
+        final String src0 = intent == null ? null : intent.getStringExtra("source");
+        final String fSrc = (src0 == null || src0.isEmpty()) ? "外部调起" : src0;
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                TaskExecutor.runSelected(MainActivity.this, tasks, fname, autoOnly, fSrc);
+            }
+        }).start();
+        finish();
+        return true;
     }
 
     private void showHelp() {
@@ -114,33 +297,7 @@ public class MainActivity extends Activity {
                 .setNeutralButton("设置", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialogInterface, int i) {
-                        final AlertDialog dialog = new AlertDialog.Builder(MainActivity.this).create();
-                        dialog.getWindow().getAttributes().alpha = 0.85f;
-                        dialog.getWindow().setGravity(Gravity.BOTTOM);
-
-                        View v = View.inflate(MainActivity.this, R.layout.set, null);
-                        Switch S = v.findViewById(R.id.s);
-
-                        S.setChecked(sp.getBoolean("hide", true));
-                        S.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-                            @Override
-                            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                                sp.edit().putBoolean("hide", b).apply();
-                                ((ActivityManager) getSystemService(Service.ACTIVITY_SERVICE)).getAppTasks().get(0).setExcludeFromRecents(b);
-                            }
-                        });
-                        Switch S1 = v.findViewById(R.id.s1);
-
-                        S1.setChecked(sp.getBoolean("20", false));
-                        S1.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-                            @Override
-                            public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                                sp.edit().putBoolean("20", b).apply();
-                                Toast.makeText(MainActivity.this, "重启APP后生效", Toast.LENGTH_SHORT).show();
-                            }
-                        });
-                        dialog.setView(v);
-                        dialog.show();
+                                        startActivity(new Intent(MainActivity.this, SettingsActivity.class));
                     }
                 })
                 .create().show();
