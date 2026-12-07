@@ -218,6 +218,90 @@ public class MainActivity extends Activity {
         // 未授权（或binder未连接）→ 一律回主界面，让 onCreate 里的授权流程正常跑
         boolean granted = false;
         try {
+
+    /**
+     * 统一处理任务触发（onCreate冷启动 / onNewIntent热启动共用）。
+     * 返回 true 表示本次启动应结束Activity，调用方直接return。
+     *
+     * 触发规则：
+     *  - 外部调起（action=RUN_TASK）：必须开启"允许外部任务"开关，否则一律静默退出；
+     *      带 slot → 只执行该槽位（越界/空槽位 → 静默退出，绝不执行任何任务）；
+     *      带 name → 只执行指定脚本；
+     *      不带参数 → 不执行任何任务，静默退出（run-all 仅限内部入口）。
+     *  - 内部触发（extras run_task=true / 无参数调起）：行为不变，
+     *      无参数时看"静默执行"开关：开→执行 auto_ 前缀脚本并退出；关→进主界面。
+     */
+    private boolean handleRunIntent(Intent intent) {
+        boolean forced = false;      // 是否强制执行（带参数触发）
+        String taskName = null;      // 指定执行的脚本名
+        String slotCmd = null;       // 槽位模式下取出的命令（转发Exec）
+        boolean isExternal = intent != null
+                && "com.shizuku.uninstaller.RUN_TASK".equals(intent.getAction());
+
+        if (intent != null) {
+            if (intent.getExtras() != null) {
+                Object rv = intent.getExtras().get("run_task");
+                forced = rv instanceof Boolean ? (Boolean) rv
+                        : rv != null && Boolean.parseBoolean(rv.toString());
+                Object tn = intent.getExtras().get("task_name");
+                if (tn != null) taskName = tn.toString();
+                Object sl = intent.getExtras().get("slot");
+                if (sl != null) {
+                    try {
+                        int idx = Integer.parseInt(sl.toString().trim());
+                        if (idx >= 0 && idx <= 49) {
+                            SharedPreferences sp2 = getSharedPreferences(String.valueOf(idx), 0);
+                            String c = sp2.getString("content", null);
+                            if (c != null && c.length() > 0) {
+                                slotCmd = sp2.getBoolean("shell", false)
+                                        ? "whoami|grep root &> /dev/null && echo '提示:已将root降权至shell' 1>&2;"
+                                          + getApplicationInfo().nativeLibraryDir + "/libchid.so 2000 " + c
+                                          + " || " + c
+                                        : c;
+                                forced = true;
+                            }
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+            if (isExternal) {
+                Uri d = intent.getData();
+                boolean validUri = d != null && "run".equals(d.getHost());
+                if (d == null || validUri) {
+                    forced = true;
+                    if (d != null) {
+                        taskName = d.getQueryParameter("name");
+                        String sl = d.getQueryParameter("slot");
+                        if (sl != null) {
+                            boolean slotOk = false;   // 【修复①】跟踪槽位是否有效
+                            try {
+                                int idx = Integer.parseInt(sl.trim());
+                                if (idx >= 0 && idx <= 49) {
+                                    SharedPreferences sp2 = getSharedPreferences(String.valueOf(idx), 0);
+                                    String c = sp2.getString("content", null);
+                                    if (c != null && c.length() > 0) {
+                                        slotCmd = sp2.getBoolean("shell", false)
+                                                ? "whoami|grep root &> /dev/null && echo '提示:已将root降权至shell' 1>&2;"
+                                                  + getApplicationInfo().nativeLibraryDir + "/libchid.so 2000 " + c
+                                                  + " || " + c
+                                                : c;
+                                        slotOk = true;
+                                    }
+                                }
+                            } catch (NumberFormatException ignored) {}
+                            if (!slotOk) {            // 【修复①】带了slot但越界/空 → 静默退出
+                                finish();
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ===== 第一步：Shizuku 授权检查，优先于一切静默逻辑 =====
+        boolean granted = false;
+        try {
             if (Shizuku.pingBinder()) {
                 granted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
             }
@@ -226,21 +310,20 @@ public class MainActivity extends Activity {
             try {
                 if (Shizuku.pingBinder()) Shizuku.requestPermission(0);
             } catch (Throwable ignored) {}
-            return false; // 进主界面：Shizuku授权 + 通知权限申请都在正常流程里
+            return false;
         }
 
-        // ===== 外部指定任务安全开关（对 slot/name 均生效，默认关）=====
-        if (taskName != null || slotCmd != null) {
+        // ===== 【修复②】外部调起安全开关：关 → 一律静默退出，不再降级 =====
+        if (isExternal) {
             boolean allow = getSharedPreferences("settings", MODE_PRIVATE)
                     .getBoolean("allow_external_task", false);
             if (!allow) {
-                taskName = null;
-                slotCmd = null;
-                forced = false;   // 降级为普通调起（只跑 auto_ 前缀）
+                finish();
+                return true;
             }
         }
 
-        // ===== 槽位模式：命令直接转发给 Exec（复用透传通道），结束本Activity =====
+        // ===== 槽位模式：命令直接转发给 Exec，结束本Activity =====
         if (slotCmd != null) {
             startActivity(new Intent(this, Exec.class)
             .putExtra("content", slotCmd)
@@ -250,12 +333,18 @@ public class MainActivity extends Activity {
             return true;
         }
 
-        // ===== 第二步：静默开关（授权已就绪才走到这里）=====
+        // ===== 【修复③】外部调起走到这里仍未指定有效任务 → 拒绝 run-all 兜底 =====
+        if (isExternal) {
+            finish();
+            return true;
+        }
+
+        // ===== 第二步：静默开关（仅内部入口会到这里）=====
         SharedPreferences ssp = getSharedPreferences("settings", MODE_PRIVATE);
         boolean silent = ssp.getBoolean("silent", true);
-        if (!forced && !silent) return false; // 开关关 → 进主界面
+        if (!forced && !silent) return false;
 
-        // ===== 第三步：静默执行（有脚本没脚本都交给 TaskExecutor，空列表只写日志）=====
+        // ===== 第三步：静默执行 =====
         final File[] tasks = TaskExecutor.listTasks(this);
         final String fname = taskName;
         final boolean autoOnly = !forced;
@@ -272,7 +361,6 @@ public class MainActivity extends Activity {
         return true;
     }
 
-        
     private void showHelp() {
         //展示帮助界面
         View v = LayoutInflater.from(MainActivity.this).inflate(R.layout.help, null);
