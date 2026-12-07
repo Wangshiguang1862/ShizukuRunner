@@ -77,7 +77,7 @@ public class adapter extends BaseAdapter {
 
         //获得用户对于这个格子的设置
         SharedPreferences b = mContext.getSharedPreferences(String.valueOf(data[position]), 0);
-        init(holder, b);
+        init(holder, b, data[position]);   //【改动①】多传入槽位索引，用于显示编号
         return convertView;
     }
 
@@ -88,7 +88,8 @@ public class adapter extends BaseAdapter {
         LinearLayout layout;
     }
 
-    void init(ViewHolder holder, SharedPreferences b) {
+    //【改动②】签名增加 slotIndex 参数
+    void init(ViewHolder holder, SharedPreferences b, int slotIndex) {
 
 
         //用户是否设置了命令内容
@@ -113,7 +114,7 @@ public class adapter extends BaseAdapter {
 
                         if (keyEvent.getKeyCode()==KeyEvent.KEYCODE_ENTER&&keyEvent.getAction()==KeyEvent.ACTION_DOWN){
                             b.edit().putString("content", editText.getText().toString()).putBoolean("shell", cb.isChecked()).apply();
-                            init(holder, b);
+                            init(holder, b, slotIndex);   //【改动③】保持三参调用
                         }
 
 
@@ -129,7 +130,7 @@ public class adapter extends BaseAdapter {
 
                             if (keyEvent.getKeyCode()==KeyEvent.KEYCODE_ENTER&&keyEvent.getAction()==KeyEvent.ACTION_DOWN){
                                 b.edit().putString("name", editText1.getText().toString()).putBoolean("shell", cb.isChecked()).apply();
-                                init(holder, b);
+                                init(holder, b, slotIndex);   //【改动③】保持三参调用
                             }
 
 
@@ -143,11 +144,12 @@ public class adapter extends BaseAdapter {
                         ((InputMethodManager) mContext.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editText, 0);
                     }
                 }, 200);
-                new AlertDialog.Builder(mContext).setTitle("编辑命令").setView(v).setPositiveButton("完成", new DialogInterface.OnClickListener() {
+                //【改动④】编辑对话框标题显示槽位号，方便与外部调用 slot=N 对账
+                new AlertDialog.Builder(mContext).setTitle("编辑命令（槽位 " + (slotIndex + 1) + "）").setView(v).setPositiveButton("完成", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         b.edit().putString("content", editText.getText().toString()).putString("name", editText1.getText().toString()).putBoolean("shell", cb.isChecked()).apply();
-                        init(holder, b);
+                        init(holder, b, slotIndex);   //【改动③】保持三参调用
                     }
                 }).show();
             }
@@ -165,7 +167,9 @@ public class adapter extends BaseAdapter {
                 mContext.startActivity(new Intent(mContext, Exec.class).putExtra("content", b.getBoolean("shell", false) ? "whoami|grep root &> /dev/null && echo '提示:已将root降权至shell' 1>&2;" + mContext.getApplicationInfo().nativeLibraryDir + "/libchid.so 2000 " + b.getString("content", " ") + " || " + b.getString("content", " ") : b.getString("content", " ")));
             }
         } : voc);
-        holder.texta.setText(existn ? "空" : b.getString("name", "空"));
+        //【改动⑤】名称前显示两位数槽位编号（01~50），编号 = 外部调用参数 slot + 1
+        String slotNo = String.format("%02d", slotIndex + 1);
+        holder.texta.setText(existn ? slotNo + " 空" : slotNo + " " + b.getString("name", "空"));
         holder.texta.setTextColor(existc ? mContext.getResources().getColor(R.color.b) : mContext.getResources().getColor(R.color.a));
         holder.textb.setText(existc ? "空" : b.getString("content", "空"));
         holder.layout.setOnClickListener(voc);
