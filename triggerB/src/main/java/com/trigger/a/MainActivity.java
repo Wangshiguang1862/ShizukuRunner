@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
         String slot = sp.getString("slot", "");
 
         new AlertDialog.Builder(this)
-                .setTitle("TriggerA")   // B 改成 TriggerB
+                .setTitle("TriggerB")   // B 改成 TriggerB
                 .setMessage(slot.isEmpty()
                         ? "尚未设置槽位号，请先换槽位"
                         : "当前槽位号：" + slot)
