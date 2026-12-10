@@ -8,3 +8,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "uninstaller"
 include ':app'
+include ':triggerA', ':triggerB'
+
