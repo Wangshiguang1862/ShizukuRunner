@@ -1,20 +1,21 @@
-package com.trigger.a;   // ← 用你仓库里的原包名
+package com.trigger.a;
 
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
 import android.widget.EditText;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
-    private SharedPreferences sp;
+    private android.content.SharedPreferences sp;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
         sp = getSharedPreferences("trigger", MODE_PRIVATE);
         showSlot();
     }
@@ -23,50 +24,56 @@ public class MainActivity extends Activity {
         String slot = sp.getString("slot", "");
 
         new AlertDialog.Builder(this)
-                .setTitle("TriggerA")   // B 改成 TriggerB
-                .setMessage(slot.isEmpty()
-                        ? "尚未设置槽位号，请先换槽位"
-                        : "当前槽位号：" + slot)
-                // 三个按钮：换槽位 / 执行 / 取消
-                .setPositiveButton("执行", (d, w) -> {
-                    String s = sp.getString("slot", "");
-                    if (s.isEmpty()) {
-                        Toast.makeText(this, "未设置槽位号", Toast.LENGTH_SHORT).show();
-                    } else {
-                        exec(s);
-                    }
-                })
-                .setNeutralButton("换槽位", (d, w) -> changeSlot())
-                .setNegativeButton("取消", null)
-                .show();
+            .setTitle("TriggerA")
+            .setMessage(slot.isEmpty()
+                    ? "尚未设置槽位号，请先「换槽位」"
+                    : "当前槽位号：" + slot)
+            .setPositiveButton("执行", (d, w) -> {
+                String s = sp.getString("slot", "");
+                if (s.isEmpty()) {
+                    Toast.makeText(this, "未设置槽位号", Toast.LENGTH_SHORT).show();
+                    showSlot();
+                } else {
+                    exec(Integer.parseInt(s));
+                }
+            })
+            .setNeutralButton("换槽位", (d, w) -> changeSlot())
+            .setNegativeButton("取消", (d, w) -> finish())
+            .show();
     }
 
     private void changeSlot() {
         final EditText input = new EditText(this);
-        input.setHint("输入新槽位号");
-        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        input.setHint("槽位号 0-49");
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setText(sp.getString("slot", ""));   // 预填当前值
 
         new AlertDialog.Builder(this)
-                .setTitle("换槽位")
-                .setView(input)
-                .setPositiveButton("保存", (d, w) -> {
-                    String s = input.getText().toString().trim();
-                    if (!s.isEmpty()) {
-                        sp.edit().putString("slot", s).apply();
-                        Toast.makeText(this, "已保存槽位：" + s, Toast.LENGTH_SHORT).show();
+            .setTitle("换槽位")
+            .setView(input)
+            .setPositiveButton("保存", (d, w) -> {
+                try {
+                    int n = Integer.parseInt(input.getText().toString().trim());
+                    if (n >= 0 && n <= 49) {
+                        sp.edit().putString("slot", String.valueOf(n)).apply();
+                        Toast.makeText(this, "已保存槽位：" + n, Toast.LENGTH_SHORT).show();
+                        finish();
+                    } else {
+                        Toast.makeText(this, "超出范围 (0-49)", Toast.LENGTH_SHORT).show();
                     }
-                    finish();
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                } catch (NumberFormatException e) {
+                    Toast.makeText(this, "无效数字", Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
     }
 
-    private void exec(String slot) {
-        // ↓↓↓ 组件名/包名用你原文件里的写法
-        Intent it = new Intent();
-        it.setClassName("com.uninstaller", "com.uninstaller.MainActivity");
-        it.putExtra("slot", slot);
+    private void exec(int n) {
+        // ← 就是第一版的原样发送方式
+        Intent it = new Intent("com.shizuku.uninstaller.RUN_TASK");
+        it.setData(Uri.parse("shizuku://run?slot=" + n));
+        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(it);
         finish();
     }
