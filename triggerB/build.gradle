@@ -1,0 +1,14 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'com.trigger.b'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.trigger.b"
+        minSdk 21
+        targetSdk 34
+    }
+}
+
+dependencies {}
