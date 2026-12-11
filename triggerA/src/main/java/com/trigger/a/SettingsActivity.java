@@ -1,4 +1,4 @@
-package com.trigger.a;
+package com.trigger.a;   // B 改成 com.trigger.b
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -14,14 +14,15 @@ public class SettingsActivity extends Activity {
         super.onCreate(b);
         android.content.SharedPreferences sp =
                 getSharedPreferences("trigger", MODE_PRIVATE);
+        boolean first = sp.getString("slot", "").isEmpty();
 
         final EditText input = new EditText(this);
         input.setHint("槽位号 0-49");
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setText(sp.getString("slot", ""));   // 预填当前值
+        input.setText(sp.getString("slot", ""));
 
         new AlertDialog.Builder(this)
-            .setTitle("TriggerA — 槽位设置")
+            .setTitle(first ? "TriggerA — 首次设置槽位" : "TriggerA — 换槽位")  // B 改 TriggerB
             .setView(input)
             .setPositiveButton("保存", (d, w) -> {
                 try {
