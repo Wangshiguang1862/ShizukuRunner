@@ -1,4 +1,4 @@
-package com.trigger.a;   // B 改成 com.trigger.b
+package com.trigger.b;   // B 改成 com.trigger.b
 
 import android.app.Activity;
 import android.content.Intent;
