@@ -1,4 +1,4 @@
-package com.trigger.a;
+package com.trigger.b;
 
 import android.app.Activity;
 import android.app.AlertDialog;
