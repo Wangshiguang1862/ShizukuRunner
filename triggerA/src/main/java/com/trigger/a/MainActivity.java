@@ -26,5 +26,6 @@ public class MainActivity extends Activity {
             startActivity(it);
         }
         finish();
+        overridePendingTransition(0, 0);   // ← 新加：关退出动画
     }
 }
