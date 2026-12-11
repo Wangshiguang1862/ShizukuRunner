@@ -12,7 +12,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        overridePendingTransition(0, 0);   // 关闭进入动画
         sp = getSharedPreferences("trigger", MODE_PRIVATE);
 
         String slot = sp.getString("slot", "");
@@ -26,6 +25,5 @@ public class MainActivity extends Activity {
             startActivity(it);
         }
         finish();
-        overridePendingTransition(0, 0);   // ← 新加：关退出动画
     }
 }
